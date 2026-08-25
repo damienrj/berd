@@ -1,6 +1,6 @@
 import { logRendererEvent } from "@/shared/api/rendererTelemetry";
 import { applyMemoryEntry, type AddedMemoryEntry } from "./meMemoryWrites";
-import { isMemoryEnabled } from "./memoryPrefs";
+import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 import { listProposals, removeFromQueue } from "./meProposals";
 
 /**
@@ -33,7 +33,7 @@ async function run(): Promise<AddedMemoryEntry[]> {
   // The toggle is checked here as well as at the doors: a candidate could
   // have been queued moments before memory was switched off, and off has
   // to mean nothing new lands in the files.
-  if (!isMemoryEnabled()) return [];
+  if (!(await isMemoryEnabledByPolicy())) return [];
 
   let candidates: Awaited<ReturnType<typeof listProposals>>;
   try {

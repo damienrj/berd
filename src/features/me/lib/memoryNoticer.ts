@@ -14,7 +14,7 @@ import {
 } from "@/shared/api/system";
 import { readDefaultProviderReadiness } from "@/features/providers/defaultProviderReadiness";
 import { logRendererEvent } from "@/shared/api/rendererTelemetry";
-import { isMemoryEnabled } from "./memoryPrefs";
+import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 import { MEMORY_TOPIC_VOCABULARY } from "./memoryTopicVocabulary";
 import { listTopics } from "./meTopics";
 
@@ -293,7 +293,7 @@ export async function noticeFromTranscript(
   sessionId?: string,
 ): Promise<number> {
   try {
-    if (!isMemoryEnabled()) return 0;
+    if (!(await isMemoryEnabledByPolicy())) return 0;
     const trimmed = transcript.trim();
     if (!trimmed) return 0;
 
@@ -303,7 +303,7 @@ export async function noticeFromTranscript(
     // The extraction is a round trip to a model, so the user can turn memory
     // off while this pass is in flight. Re-check before writing: the off state
     // must mean nothing new enters the queue, not "nothing new starts".
-    if (!isMemoryEnabled()) {
+    if (!(await isMemoryEnabledByPolicy())) {
       void logRendererEvent(
         "info",
         "[me:noticer] pass discarded: memory turned off mid-extraction",

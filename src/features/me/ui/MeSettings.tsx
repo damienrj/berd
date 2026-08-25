@@ -30,8 +30,6 @@ import {
   saveTopic,
   type TopicDoc,
 } from "../lib/meTopics";
-import { getMemoryPrefs, setMemoryPrefs } from "../lib/memoryPrefs";
-import { setMemoryMcpEnabled } from "@/shared/api/system";
 import { useAddedMemories } from "../hooks/useAddedMemories";
 import type { AddedMemoryEntry } from "../lib/meMemoryWrites";
 import { readMemoryPolicy, writeMemoryPolicy } from "../lib/memoryPolicyFile";
@@ -191,9 +189,7 @@ export function MeSettings() {
   const [creatingTopic, setCreatingTopic] = useState(false);
   const [newTopicName, setNewTopicName] = useState("");
   const [topicError, setTopicError] = useState(false);
-  const [memoryEnabled, setMemoryEnabled] = useState(
-    () => getMemoryPrefs().enabled,
-  );
+  const [memoryEnabled, setMemoryEnabled] = useState(true);
   const {
     entries: added,
     acknowledge: acknowledgeAdded,
@@ -213,16 +209,9 @@ export function MeSettings() {
       // rather than breaking the page.
       setTopics([]);
     }
-    // The store's policy wins over Berd's local preference: someone who turned
-    // memory off in another tool (or by editing policy.json) should find it
-    // off here too. No policy file means no opinion, so Berd's own preference
-    // stands.
+    // policy.json is the one durable owner. Missing policy defaults on.
     const policy = await readMemoryPolicy();
-    if (policy && policy.enabled !== getMemoryPrefs().enabled) {
-      setMemoryPrefs({ enabled: policy.enabled });
-      setMemoryEnabled(policy.enabled);
-      void setMemoryMcpEnabled(policy.enabled).catch(() => {});
-    }
+    setMemoryEnabled(policy?.enabled ?? true);
   }, []);
 
   useEffect(() => {
@@ -253,7 +242,6 @@ export function MeSettings() {
   };
 
   const handleMemoryToggle = (enabled: boolean) => {
-    setMemoryPrefs({ enabled });
     setMemoryEnabled(enabled);
     // Turning memory on seeds the store, so the page shows a real document
     // instead of asking for a decision the rest of the system already makes
@@ -271,9 +259,6 @@ export function MeSettings() {
     // toggle itself never fails.
     const contents = state.status === "present" ? state.contents : "";
     void publishMeFile(contents).catch(() => {});
-    // And (de)register the memory MCP server for future goose sessions:
-    // off means the memory tools don't exist in the session at all.
-    void setMemoryMcpEnabled(enabled).catch(() => {});
     // Mirror the switch into the store, so another tool serving the same
     // ~/.me/ honors the same decision instead of only Berd knowing.
     void writeMemoryPolicy(enabled).catch(() => {});

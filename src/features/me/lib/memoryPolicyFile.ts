@@ -15,7 +15,7 @@ import {
  * that *any* host serving the same person honors the same decision: if this
  * says off, a conforming host behaves as if the store is absent.
  *
- * So this file is a mirror, not a second source of truth. Berd writes it when
+ * This is the source of truth. Berd writes it when
  * the user flips the switch and reads it on load, which means a person who
  * turns memory off in another tool (or by hand) has that respected here too.
  *
@@ -63,8 +63,13 @@ export async function readMemoryPolicy(): Promise<MemoryPolicy | null> {
   }
 }
 
+/** Canonical memory-enable decision. Missing or malformed policy defaults on. */
+export async function isMemoryEnabledByPolicy(): Promise<boolean> {
+  return (await readMemoryPolicy())?.enabled ?? true;
+}
+
 /**
- * Mirrors Berd's switch into the store, preserving any keys another host put
+ * Writes the canonical switch into the store, preserving any keys another host put
  * there. Never throws: failing to write the mirror must not stop the toggle
  * from working inside Berd.
  */

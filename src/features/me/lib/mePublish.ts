@@ -9,7 +9,7 @@ import {
   stripNotesToUser,
   type TopicIndexEntry,
 } from "./mePreamble";
-import { isMemoryEnabled } from "./memoryPrefs";
+import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 
 /**
  * Publication: me.md is source, agent files are build output.
@@ -175,7 +175,7 @@ export async function publishMeFile(contents: string): Promise<void> {
     // Memory off publishes a null block, which removes our managed block
     // from every target — external tools must not keep reading a pointer
     // to memory the user has turned off.
-    block = isMemoryEnabled()
+    block = (await isMemoryEnabledByPolicy())
       ? renderMePublishBlock(contents, await listTopicIndexForPublish())
       : null;
     homeDir = await getHomeDir();

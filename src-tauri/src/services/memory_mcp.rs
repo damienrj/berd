@@ -7,10 +7,9 @@
 //! config uses. The binary path is resolved per machine at spawn time, so
 //! the fragment is never stale after an app move or update.
 //!
-//! The Settings → Memory toggle controls a disabled flag file here (via
-//! the `set_memory_mcp_enabled` command). Memory off means the fragment
-//! isn't offered at all — the tools don't exist in the session, which is
-//! the cleanest possible off state.
+//! The server is always registered. It reads `~/.me/policy.json` on every
+//! call, so user-owned policy is the single source of truth and toggles reach
+//! sessions that are already running.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -18,7 +17,6 @@ use std::path::{Path, PathBuf};
 use tauri::Manager;
 
 const FRAGMENT_FILE: &str = "memory-mcp.goose.yaml";
-const DISABLED_FLAG: &str = "memory-mcp-disabled";
 
 /// Env override for dev builds, exported by `just dev` (the workspace crate
 /// isn't built by `tauri dev` and externalBin is blanked in dev config).
@@ -46,15 +44,7 @@ fn resolve_binary() -> Option<PathBuf> {
     candidate.exists().then_some(candidate)
 }
 
-pub(crate) fn disabled_flag_path(app_data_dir: &Path) -> PathBuf {
-    app_data_dir.join(DISABLED_FLAG)
-}
-
-fn render_fragment(binary: &Path, off_flag: &Path) -> String {
-    // Goose stdio extension entry, same shape user configs use. The cmd is
-    // an absolute path so no PATH games are needed. BERD_MEMORY_OFF_FLAG
-    // lets the server enforce the Settings toggle on every tool call —
-    // including sessions that were already running when it flipped.
+fn render_fragment(binary: &Path) -> String {
     format!(
         concat!(
             "extensions:\n",
@@ -65,13 +55,11 @@ fn render_fragment(binary: &Path, off_flag: &Path) -> String {
             "    description: The user's memory — durable preferences and topic files they own. Anything saved is shown to them right away and they can delete it.\n",
             "    cmd: {cmd}\n",
             "    args: []\n",
-            "    envs:\n",
-            "      BERD_MEMORY_OFF_FLAG: {flag}\n",
+            "    envs: {{}}\n",
             "    env_keys: []\n",
             "    timeout: 60\n",
         ),
         cmd = serde_json::to_string(&binary.to_string_lossy()).unwrap_or_default(),
-        flag = serde_json::to_string(&off_flag.to_string_lossy()).unwrap_or_default(),
     )
 }
 
@@ -88,16 +76,12 @@ pub(crate) fn ensure_fragment(app_handle: &tauri::AppHandle) -> Option<PathBuf> 
         }
     };
 
-    if disabled_flag_path(&app_data_dir).exists() {
-        return None;
-    }
-
     let Some(binary) = resolve_binary() else {
         log::warn!("memory-mcp: server binary not found, skipping registration");
         return None;
     };
 
-    let fragment = render_fragment(&binary, &disabled_flag_path(&app_data_dir));
+    let fragment = render_fragment(&binary);
     let path = app_data_dir.join(FRAGMENT_FILE);
     if let Err(error) = fs::create_dir_all(&app_data_dir) {
         log::warn!("memory-mcp: couldn't create app data dir: {error}");
@@ -119,10 +103,9 @@ mod tests {
 
     #[test]
     fn fragment_registers_a_stdio_extension_with_absolute_cmd() {
-        let fragment = render_fragment(
-            Path::new("/Applications/Berd.app/Contents/MacOS/berd-memory-mcp"),
-            Path::new("/appdata/memory-mcp-disabled"),
-        );
+        let fragment = render_fragment(Path::new(
+            "/Applications/Berd.app/Contents/MacOS/berd-memory-mcp",
+        ));
         assert!(fragment.contains("berd_memory:"));
         assert!(fragment.contains("type: stdio"));
         assert!(fragment.contains("\"/Applications/Berd.app/Contents/MacOS/berd-memory-mcp\""));
@@ -131,19 +114,7 @@ mod tests {
 
     #[test]
     fn fragment_quotes_paths_with_spaces() {
-        let fragment = render_fragment(
-            Path::new("/Users/someone/My Apps/berd-memory-mcp"),
-            Path::new("/appdata/memory-mcp-disabled"),
-        );
+        let fragment = render_fragment(Path::new("/Users/someone/My Apps/berd-memory-mcp"));
         assert!(fragment.contains("\"/Users/someone/My Apps/berd-memory-mcp\""));
-    }
-
-    #[test]
-    fn fragment_exports_the_off_flag_env() {
-        let fragment = render_fragment(
-            Path::new("/bin/berd-memory-mcp"),
-            Path::new("/appdata/memory-mcp-disabled"),
-        );
-        assert!(fragment.contains("BERD_MEMORY_OFF_FLAG: \"/appdata/memory-mcp-disabled\""));
     }
 }

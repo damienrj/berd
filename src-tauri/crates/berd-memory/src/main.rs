@@ -15,7 +15,7 @@
 
 use std::fs;
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 
@@ -111,19 +111,23 @@ fn tool_definitions() -> Value {
     ])
 }
 
-/// Memory-off is enforced here, per call, not just at registration time:
-/// Berd points `BERD_MEMORY_OFF_FLAG` at the Settings toggle's flag file,
-/// and we check its existence on every tools/call — so flipping memory
-/// off reaches sessions that are already running.
-fn memory_off_at(flag_path: Option<&str>) -> bool {
-    flag_path
-        .map(|path| !path.is_empty() && PathBuf::from(path).exists())
+/// Memory-off is enforced here, per call, from the store's canonical
+/// policy. This reaches already-running sessions and lets every conforming
+/// host observe the same decision. Missing/malformed policy means enabled.
+fn memory_off() -> bool {
+    me_dir()
+        .map(|dir| policy_disables_memory(&dir.join("policy.json")))
         .unwrap_or(false)
 }
 
-fn memory_off() -> bool {
-    let flag = std::env::var("BERD_MEMORY_OFF_FLAG").ok();
-    memory_off_at(flag.as_deref())
+fn policy_disables_memory(path: &Path) -> bool {
+    let Ok(contents) = fs::read_to_string(path) else {
+        return false;
+    };
+    serde_json::from_str::<Value>(&contents)
+        .ok()
+        .and_then(|value| value.get("enabled").and_then(Value::as_bool))
+        == Some(false)
 }
 
 fn call_tool(params: &Value) -> Value {
@@ -418,15 +422,21 @@ mod tests {
     }
 
     #[test]
-    fn memory_off_flag_checks_existence() {
-        assert!(!memory_off_at(None));
-        assert!(!memory_off_at(Some("")));
-        assert!(!memory_off_at(Some("/definitely/not/a/real/flag/path")));
-        let dir = std::env::temp_dir().join(format!("berd-mem-test-{}", std::process::id()));
+    fn memory_off_follows_policy_json() {
+        let dir = std::env::temp_dir().join(format!(
+            "berd-memory-policy-{}-{}",
+            std::process::id(),
+            now_epoch_seconds()
+        ));
         fs::create_dir_all(&dir).unwrap();
-        let flag = dir.join("off-flag");
-        fs::write(&flag, b"off").unwrap();
-        assert!(memory_off_at(flag.to_str()));
+        let policy = dir.join("policy.json");
+        assert!(!policy_disables_memory(&policy));
+        fs::write(&policy, r#"{ "enabled": false }"#).unwrap();
+        assert!(policy_disables_memory(&policy));
+        fs::write(&policy, r#"{ "enabled": true }"#).unwrap();
+        assert!(!policy_disables_memory(&policy));
+        fs::write(&policy, "not json").unwrap();
+        assert!(!policy_disables_memory(&policy));
         let _ = fs::remove_dir_all(&dir);
     }
 

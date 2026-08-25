@@ -265,11 +265,3 @@ export async function listMeHistory(
 export async function clearMeHistory(filePath: string): Promise<void> {
   await invoke("clear_me_history", { filePath });
 }
-
-/**
- * (De)register the memory MCP server for future goose sessions. Off means
- * the memory tools don't exist in sessions at all — the cleanest off state.
- */
-export async function setMemoryMcpEnabled(enabled: boolean): Promise<void> {
-  return invoke("set_memory_mcp_enabled", { enabled });
-}

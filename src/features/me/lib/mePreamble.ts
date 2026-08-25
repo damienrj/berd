@@ -1,5 +1,5 @@
 import { loadMeFile } from "./meFile";
-import { isMemoryEnabled } from "./memoryPrefs";
+import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 
 /**
  * App context preamble that delivers the user's me.md file to every agent
@@ -145,7 +145,7 @@ export async function getMePreamble(): Promise<string | null> {
   if (!window.__TAURI_INTERNALS__) {
     return null;
   }
-  if (!isMemoryEnabled()) {
+  if (!(await isMemoryEnabledByPolicy())) {
     return MEMORY_OFF_PREAMBLE;
   }
   try {

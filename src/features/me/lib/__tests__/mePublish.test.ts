@@ -6,7 +6,7 @@ const mocks = vi.hoisted(() => ({
   readTextFile: vi.fn(),
   writeTextFile: vi.fn(),
   listTopics: vi.fn(),
-  isMemoryEnabled: vi.fn(),
+  isMemoryEnabledByPolicy: vi.fn(),
 }));
 
 vi.mock("@/shared/api/system", () => ({
@@ -20,8 +20,9 @@ vi.mock("../meTopics", () => ({
   listTopics: (...args: unknown[]) => mocks.listTopics(...args),
 }));
 
-vi.mock("../memoryPrefs", () => ({
-  isMemoryEnabled: (...args: unknown[]) => mocks.isMemoryEnabled(...args),
+vi.mock("../memoryPolicyFile", () => ({
+  isMemoryEnabledByPolicy: (...args: unknown[]) =>
+    mocks.isMemoryEnabledByPolicy(...args),
 }));
 
 import {
@@ -162,11 +163,11 @@ describe("publishMeFile", () => {
     vi.clearAllMocks();
     mocks.getHomeDir.mockResolvedValue("/home/u");
     mocks.listTopics.mockResolvedValue([]);
-    mocks.isMemoryEnabled.mockReturnValue(true);
+    mocks.isMemoryEnabledByPolicy.mockResolvedValue(true);
   });
 
   it("removes the managed block from existing targets when memory is off", async () => {
-    mocks.isMemoryEnabled.mockReturnValue(false);
+    mocks.isMemoryEnabledByPolicy.mockResolvedValue(false);
     mocks.pathExists.mockResolvedValue(true);
     mocks.readTextFile.mockResolvedValue({
       contents: [
@@ -190,7 +191,7 @@ describe("publishMeFile", () => {
   });
 
   it("does not create target files when memory is off", async () => {
-    mocks.isMemoryEnabled.mockReturnValue(false);
+    mocks.isMemoryEnabledByPolicy.mockResolvedValue(false);
     mocks.pathExists.mockResolvedValue(false);
 
     await publishMeFile(FILE_WITH_ENTRIES);

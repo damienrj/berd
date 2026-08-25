@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   loadMeFile: vi.fn(),
   listTopics: vi.fn(),
-  isMemoryEnabled: vi.fn(),
+  isMemoryEnabledByPolicy: vi.fn(),
 }));
 
 vi.mock("../meFile", () => ({
@@ -14,8 +14,9 @@ vi.mock("../meTopics", () => ({
   listTopics: (...args: unknown[]) => mocks.listTopics(...args),
 }));
 
-vi.mock("../memoryPrefs", () => ({
-  isMemoryEnabled: (...args: unknown[]) => mocks.isMemoryEnabled(...args),
+vi.mock("../memoryPolicyFile", () => ({
+  isMemoryEnabledByPolicy: (...args: unknown[]) =>
+    mocks.isMemoryEnabledByPolicy(...args),
 }));
 
 import {
@@ -135,12 +136,12 @@ describe("getMePreamble", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.listTopics.mockResolvedValue([]);
-    mocks.isMemoryEnabled.mockReturnValue(true);
+    mocks.isMemoryEnabledByPolicy.mockResolvedValue(true);
     window.__TAURI_INTERNALS__ = {};
   });
 
   it("returns the memory-off notice instead of the file when memory is off", async () => {
-    mocks.isMemoryEnabled.mockReturnValue(false);
+    mocks.isMemoryEnabledByPolicy.mockResolvedValue(false);
 
     const preamble = await getMePreamble();
 

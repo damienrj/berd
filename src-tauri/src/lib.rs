@@ -627,7 +627,6 @@ pub fn run() {
             commands::me_history::record_me_history,
             commands::me_history::list_me_history,
             commands::me_history::clear_me_history,
-            commands::memory_mcp::set_memory_mcp_enabled,
             commands::memory_store::create_memory_text_file,
             commands::memory_store::write_memory_text_file,
             commands::terminal::start_terminal,

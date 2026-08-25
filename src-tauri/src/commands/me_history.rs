@@ -12,8 +12,19 @@
 //! - Only memory docs are ever staged (the spine and `topics/*.md`). Other
 //!   tools may keep their own files in the same folder; we never touch them.
 
+use crate::commands::memory_store::validate_memory_path;
 use git2::{Repository, Signature};
 use std::path::{Path, PathBuf};
+
+fn validate_history_path(path: &str) -> Result<PathBuf, String> {
+    // Unit tests build isolated `.me` trees under tempdirs. The filesystem
+    // boundary itself is covered in memory_store; history tests exercise the
+    // git behavior without mutating the process-wide HOME variable.
+    #[cfg(test)]
+    return Ok(PathBuf::from(path));
+    #[cfg(not(test))]
+    validate_memory_path(path)
+}
 
 /// Attribution for a recorded change. Sources map to commit authors:
 /// the person's own hand ranks highest, and anything we can't attribute
@@ -141,24 +152,13 @@ pub fn record_me_history(
     source: String,
     summary: Option<String>,
 ) -> Result<bool, String> {
-    let file = Path::new(file_path.trim());
+    let validated = validate_history_path(&file_path)?;
+    let file = validated.as_path();
     if !file.is_file() {
         return Err(format!("Not a file: {}", file.display()));
     }
-    // Prefer the `.me` root so the spine and every topic share one trail;
-    // fall back to the file's own folder for paths outside a `.me` tree.
-    let (dir, relative) = match history_root(file) {
-        Some(resolved) => resolved,
-        None => {
-            let parent = file
-                .parent()
-                .ok_or_else(|| "File has no parent folder".to_string())?;
-            let name = file
-                .file_name()
-                .ok_or_else(|| "File has no name".to_string())?;
-            (parent, PathBuf::from(name))
-        }
-    };
+    let (dir, relative) = history_root(file)
+        .ok_or_else(|| "History target is not inside the memory store".to_string())?;
 
     // Open exactly this folder as the history home (never a parent repo the
     // user might keep, e.g. dotfiles under $HOME); init on first use.
@@ -223,14 +223,10 @@ pub struct MeHistoryEntry {
 /// - the next write starts a fresh history from the current contents.
 #[tauri::command]
 pub fn clear_me_history(file_path: String) -> Result<(), String> {
-    let file = Path::new(&file_path);
-    let dir = match history_root(file) {
-        Some((root, _)) => root.to_path_buf(),
-        None => file
-            .parent()
-            .ok_or_else(|| "memory file has no folder".to_string())?
-            .to_path_buf(),
-    };
+    let validated = validate_history_path(&file_path)?;
+    let dir = history_root(&validated)
+        .map(|(root, _)| root.to_path_buf())
+        .ok_or_else(|| "History target is not inside the memory store".to_string())?;
     let git_dir = dir.join(".git");
     if !git_dir.exists() {
         return Ok(());
@@ -240,15 +236,12 @@ pub fn clear_me_history(file_path: String) -> Result<(), String> {
 
 #[tauri::command]
 pub fn list_me_history(file_path: String) -> Result<Vec<MeHistoryEntry>, String> {
-    let file = Path::new(file_path.trim());
+    let validated = validate_history_path(&file_path)?;
     // Same root resolution as recording, so a topic doc reads the shared
     // `~/.me/.git` trail rather than looking for a repo beside itself.
-    let dir = match history_root(file) {
+    let dir = match history_root(&validated) {
         Some((root, _)) => root,
-        None => match file.parent() {
-            Some(dir) => dir,
-            None => return Ok(Vec::new()),
-        },
+        None => return Ok(Vec::new()),
     };
     let repo = match Repository::open(dir) {
         Ok(repo) => repo,
@@ -282,7 +275,9 @@ mod tests {
 
     fn setup() -> (tempfile::TempDir, std::path::PathBuf) {
         let dir = tempfile::tempdir().expect("tempdir");
-        let file = dir.path().join("me.md");
+        let root = dir.path().join(".me");
+        fs::create_dir_all(&root).expect("mkdir");
+        let file = root.join("me.md");
         fs::write(&file, "# Me\n").expect("write");
         (dir, file)
     }
@@ -415,18 +410,18 @@ mod tests {
         // The whole point of the narrow blast radius: a person clearing the
         // trail must not silently make removed entries proposable again.
         let (dir, file) = setup();
-        let proposals = dir.path().join("proposals");
+        let proposals = dir.path().join(".me/proposals");
         std::fs::create_dir_all(&proposals).unwrap();
         let tombstones = proposals.join("dismissed.jsonl");
         std::fs::write(&tombstones, "{\"content\":\"gone\"}\n").unwrap();
 
         let path = file.to_string_lossy().into_owned();
         record_me_history(path.clone(), "created".into(), None).unwrap();
-        assert!(dir.path().join(".git").exists());
+        assert!(dir.path().join(".me/.git").exists());
 
         clear_me_history(path.clone()).unwrap();
 
-        assert!(!dir.path().join(".git").exists());
+        assert!(!dir.path().join(".me/.git").exists());
         assert!(file.exists(), "the memory file survives");
         assert!(tombstones.exists(), "tombstones survive");
         assert_eq!(list_me_history(path).unwrap().len(), 0);
@@ -444,7 +439,7 @@ mod tests {
         // put that text back into history, which is what clearing exists to
         // prevent.
         let (dir, file) = setup();
-        let proposals = dir.path().join("proposals");
+        let proposals = dir.path().join(".me/proposals");
         std::fs::create_dir_all(&proposals).unwrap();
         std::fs::write(proposals.join("dismissed.jsonl"), "{}\n").unwrap();
 
@@ -455,7 +450,7 @@ mod tests {
         )
         .unwrap();
 
-        let repo = Repository::open(dir.path()).unwrap();
+        let repo = Repository::open(dir.path().join(".me")).unwrap();
         let tree = repo
             .head()
             .unwrap()
@@ -531,11 +526,11 @@ mod tests {
     #[test]
     fn only_the_target_file_is_staged() {
         let (dir, file) = setup();
-        fs::write(dir.path().join("other-tool.txt"), "not ours").expect("other");
+        fs::write(dir.path().join(".me/other-tool.txt"), "not ours").expect("other");
         let path = file.to_string_lossy().into_owned();
         record_me_history(path.clone(), "created".into(), None).expect("record");
 
-        let repo = Repository::open(dir.path()).expect("open");
+        let repo = Repository::open(dir.path().join(".me")).expect("open");
         let head = repo.head().expect("head").peel_to_tree().expect("tree");
         assert_eq!(head.len(), 1);
         assert!(head.get_name("me.md").is_some());

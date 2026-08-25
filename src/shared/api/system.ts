@@ -213,7 +213,7 @@ export async function createTextFile(
   path: string,
   contents: string,
 ): Promise<void> {
-  return invoke("create_text_file", { path, contents });
+  return invoke("create_memory_text_file", { path, contents });
 }
 
 /**
@@ -225,7 +225,7 @@ export async function writeTextFile(
   path: string,
   contents: string,
 ): Promise<void> {
-  return invoke("write_text_file", { path, contents });
+  return invoke("write_memory_text_file", { path, contents });
 }
 
 /** One recorded change in a me.md timeline. */

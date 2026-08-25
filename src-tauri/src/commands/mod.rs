@@ -31,6 +31,7 @@ pub mod local_mcp_inventory;
 pub mod mac_speech;
 pub mod me_history;
 pub mod memory_mcp;
+pub mod memory_store;
 pub mod message_queues;
 pub mod microphone_permission;
 pub mod migration;

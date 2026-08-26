@@ -34,7 +34,6 @@ use super::{
 #[cfg(any(test, target_os = "macos"))]
 use std::time::Instant;
 
-#[cfg(target_os = "macos")]
 const DEFAULT_BASE_URL: &str = "https://api.openai.com/v1";
 const DEFAULT_TRANSCRIPTION_MODEL: &str = "gpt-live-transcribe";
 const DEFAULT_TTS_MODEL: &str = "gpt-4o-mini-tts";
@@ -157,7 +156,6 @@ fn env_trimmed(name: &str) -> Option<String> {
         .filter(|value| !value.is_empty())
 }
 
-#[cfg(target_os = "macos")]
 fn goose_yaml_value(path: &std::path::Path, name: &str) -> Result<Option<String>, String> {
     if !path.exists() {
         return Ok(None);
@@ -174,7 +172,6 @@ fn goose_yaml_value(path: &std::path::Path, name: &str) -> Result<Option<String>
         .map(ToString::to_string))
 }
 
-#[cfg(target_os = "macos")]
 fn goose_openai_api_key() -> Result<Option<String>, String> {
     if let Some(value) = env_trimmed("OPENAI_API_KEY") {
         return Ok(Some(value));
@@ -231,7 +228,6 @@ fn goose_openai_api_key() -> Result<Option<String>, String> {
     Ok(None)
 }
 
-#[cfg(target_os = "macos")]
 pub(crate) fn api_key() -> Result<String, String> {
     goose_openai_api_key()?.ok_or_else(|| {
         "OpenAI voice is not configured. Configure the OpenAI provider in Berd, then try again."
@@ -239,7 +235,6 @@ pub(crate) fn api_key() -> Result<String, String> {
     })
 }
 
-#[cfg(any(test, target_os = "macos"))]
 fn normalize_openai_base_url(raw_url: String, assume_v1: bool) -> Result<String, String> {
     let mut url = reqwest::Url::parse(&raw_url)
         .map_err(|error| format!("OpenAI voice endpoint is invalid: {error}"))?;
@@ -261,7 +256,6 @@ fn normalize_openai_base_url(raw_url: String, assume_v1: bool) -> Result<String,
     Ok(url.to_string().trim_end_matches('/').to_string())
 }
 
-#[cfg(target_os = "macos")]
 fn base_url() -> Result<String, String> {
     if let Some(host) = env_trimmed("OPENAI_HOST") {
         return normalize_openai_base_url(host, true);
@@ -310,12 +304,10 @@ fn speech_voice() -> String {
     env_trimmed("OPENAI_TTS_VOICE").unwrap_or_else(|| DEFAULT_TTS_VOICE.to_string())
 }
 
-#[cfg(target_os = "macos")]
 fn endpoint(path: &str) -> Result<String, String> {
     endpoint_for_base_url(&base_url()?, path)
 }
 
-#[cfg(any(test, target_os = "macos"))]
 fn endpoint_for_base_url(base_url: &str, path: &str) -> Result<String, String> {
     let mut url = reqwest::Url::parse(base_url)
         .map_err(|error| format!("OpenAI voice endpoint is invalid: {error}"))?;

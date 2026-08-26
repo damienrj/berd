@@ -130,6 +130,88 @@ pub fn finish_memory_proposals(batch_id: String, applied: bool) -> Result<(), St
     Ok(())
 }
 
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MemoryCandidateInput {
+    pub content: String,
+    pub topic: Option<String>,
+    pub session_id: Option<String>,
+}
+
+fn jsonl_records(path: &Path) -> Vec<serde_json::Value> {
+    fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| serde_json::from_str(line).ok())
+        .collect()
+}
+
+fn same_fact(record: &serde_json::Value, candidate: &MemoryCandidateInput) -> bool {
+    let content = record.get("content").and_then(|v| v.as_str()).unwrap_or("");
+    let topic = record.get("topic").and_then(|v| v.as_str());
+    content
+        .trim()
+        .eq_ignore_ascii_case(candidate.content.trim())
+        && topic.map(str::trim).map(str::to_lowercase)
+            == candidate
+                .topic
+                .as_deref()
+                .map(str::trim)
+                .map(str::to_lowercase)
+}
+
+/// Atomically append noticer candidates while holding the same filesystem
+/// lock as the MCP sidecar. Deduplication is part of the critical section, so
+/// a sidecar append can't land between the read and write.
+#[tauri::command]
+pub fn append_memory_proposals(candidates: Vec<MemoryCandidateInput>) -> Result<usize, String> {
+    if candidates.is_empty() {
+        return Ok(0);
+    }
+    let dir = memory_store_root()?.join("proposals");
+    let _lock = acquire_lock(&dir)?;
+    let pending_path = dir.join(PENDING_FILE);
+    let pending = jsonl_records(&pending_path);
+    let dismissed = jsonl_records(&dir.join("dismissed.jsonl"));
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let mut lines = Vec::new();
+    for (index, candidate) in candidates.into_iter().enumerate() {
+        if candidate.content.trim().is_empty()
+            || pending.iter().any(|r| same_fact(r, &candidate))
+            || dismissed.iter().any(|r| same_fact(r, &candidate))
+        {
+            continue;
+        }
+        lines.push(
+            serde_json::json!({
+                "id": format!("n-{now:x}-{index}"),
+                "ts": now,
+                "content": candidate.content.trim(),
+                "topic": candidate.topic,
+                "agent": "noticer",
+                "sessionId": candidate.session_id,
+                "host": "berd",
+            })
+            .to_string(),
+        );
+    }
+    if lines.is_empty() {
+        return Ok(0);
+    }
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&pending_path)
+        .map_err(|error| format!("Couldn't open memory queue: {error}"))?;
+    use std::io::Write;
+    file.write_all(format!("{}\n", lines.join("\n")).as_bytes())
+        .map_err(|error| format!("Couldn't append memory queue: {error}"))?;
+    Ok(lines.len())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

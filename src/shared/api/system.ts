@@ -290,3 +290,14 @@ export async function finishMemoryProposals(
 ): Promise<void> {
   await invoke("finish_memory_proposals", { batchId, applied });
 }
+
+/** Append noticer candidates under the backend-owned memory queue lock. */
+export async function appendMemoryProposals(
+  candidates: Array<{
+    content: string;
+    topic: string | null;
+    sessionId: string | null;
+  }>,
+): Promise<number> {
+  return invoke("append_memory_proposals", { candidates });
+}

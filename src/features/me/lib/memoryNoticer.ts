@@ -2,12 +2,7 @@ import {
   runZeroToolOneShot,
   type OneShotExecutionTarget,
 } from "@/shared/api/zeroToolOneShot";
-import {
-  getHomeDir,
-  pathExists,
-  readTextFile,
-  writeTextFile,
-} from "@/shared/api/system";
+import { appendMemoryProposals } from "@/shared/api/system";
 import { logRendererEvent } from "@/shared/api/rendererTelemetry";
 import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 import { MEMORY_TOPIC_VOCABULARY } from "./memoryTopicVocabulary";
@@ -122,88 +117,17 @@ export function parseNoticerOutput(
   return candidates;
 }
 
-function proposalsDir(homeDir: string): string {
-  return `${homeDir}/.me/proposals`;
-}
-
-async function readJsonlRecords(
-  path: string,
-): Promise<Record<string, unknown>[]> {
-  if (!(await pathExists(path))) return [];
-  try {
-    const payload = await readTextFile(path);
-    return payload.contents
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .flatMap((line) => {
-        try {
-          return [JSON.parse(line) as Record<string, unknown>];
-        } catch {
-          return [];
-        }
-      });
-  } catch {
-    return [];
-  }
-}
-
-function sameFact(
-  record: Record<string, unknown>,
-  candidate: NoticedCandidate,
-): boolean {
-  const content =
-    typeof record.content === "string" ? record.content.trim() : "";
-  const topic = typeof record.topic === "string" ? record.topic.trim() : null;
-  return (
-    content.toLowerCase() === candidate.content.toLowerCase() &&
-    (topic?.toLowerCase() ?? null) === (candidate.topic?.toLowerCase() ?? null)
-  );
-}
-
-/**
- * Append candidates to the pending queue, skipping anything already
- * pending or tombstoned (dismissed proposals stay dismissed). Returns
- * how many were queued.
- */
 export async function queueNoticedProposals(
   candidates: NoticedCandidate[],
   sessionId?: string,
 ): Promise<number> {
-  if (candidates.length === 0) return 0;
-  const homeDir = await getHomeDir();
-  const dir = proposalsDir(homeDir);
-  const pendingPath = `${dir}/pending.jsonl`;
-  const pending = await readJsonlRecords(pendingPath);
-  const dismissed = await readJsonlRecords(`${dir}/dismissed.jsonl`);
-
-  const fresh = candidates.filter(
-    (candidate) =>
-      !pending.some((record) => sameFact(record, candidate)) &&
-      !dismissed.some((record) => sameFact(record, candidate)),
-  );
-  if (fresh.length === 0) return 0;
-
-  const now = Math.floor(Date.now() / 1000);
-  const lines = fresh.map((candidate, index) =>
-    JSON.stringify({
-      id: `n-${Date.now().toString(16)}-${index}`,
-      ts: now,
+  return appendMemoryProposals(
+    candidates.map((candidate) => ({
       content: candidate.content,
       topic: candidate.topic,
-      agent: "noticer",
-      ...(sessionId ? { sessionId } : {}),
-    }),
+      sessionId: sessionId ?? null,
+    })),
   );
-
-  const existing = (await pathExists(pendingPath))
-    ? (await readTextFile(pendingPath)).contents.replace(/\s+$/, "")
-    : "";
-  const next = existing
-    ? `${existing}\n${lines.join("\n")}\n`
-    : `${lines.join("\n")}\n`;
-  await writeTextFile(pendingPath, next);
-  return fresh.length;
 }
 
 async function runExtraction(

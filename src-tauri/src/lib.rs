@@ -632,6 +632,7 @@ pub fn run() {
             commands::memory_store::write_memory_agents_projection,
             commands::memory_queue::claim_memory_proposals,
             commands::memory_queue::finish_memory_proposals,
+            commands::memory_queue::append_memory_proposals,
             commands::terminal::start_terminal,
             commands::terminal::write_terminal,
             commands::terminal::resize_terminal,

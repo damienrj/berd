@@ -1,4 +1,5 @@
 import {
+  appendMemoryTombstone,
   getHomeDir,
   pathExists,
   readTextFile,
@@ -295,24 +296,15 @@ async function appendTombstone(entry: {
   content: string;
   topic: string | null;
 }): Promise<void> {
-  try {
-    const homeDir = await getHomeDir();
-    const path = `${homeDir}/.me/proposals/dismissed.jsonl`;
-    const existing = (await pathExists(path))
-      ? (await readTextFile(path)).contents
-      : "";
-    const line = JSON.stringify({
-      id: entry.id,
-      ts: Math.floor(Date.now() / 1000),
-      content: entry.content,
-      topic: entry.topic,
-    });
-    const next =
-      existing.endsWith("\n") || !existing ? existing : `${existing}\n`;
-    await writeTextFile(path, `${next}${line}\n`);
-  } catch (error) {
+  const record = JSON.stringify({
+    id: entry.id,
+    ts: Math.floor(Date.now() / 1000),
+    content: entry.content,
+    topic: entry.topic,
+  });
+  await appendMemoryTombstone(record).catch((error) => {
     console.warn("[me] couldn't tombstone memory entry", error);
-  }
+  });
 }
 
 /** Exact match on file stem or display label — same rule as recall. */

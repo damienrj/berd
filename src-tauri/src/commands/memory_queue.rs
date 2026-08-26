@@ -173,6 +173,26 @@ fn same_fact(record: &serde_json::Value, candidate: &MemoryCandidateInput) -> bo
                 .map(str::to_lowercase)
 }
 
+/// Append a removal/rejection tombstone under the queue lock so a concurrent
+/// sidecar dedupe read never observes a partially rewritten file.
+#[tauri::command]
+pub fn append_memory_tombstone(record: String) -> Result<(), String> {
+    let dir = memory_store_root()?.join("proposals");
+    let _lock = acquire_lock(&dir)?;
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join("dismissed.jsonl"))
+        .map_err(|error| format!("Couldn't open memory tombstones: {error}"))?;
+    use std::io::Write;
+    let line = record.trim();
+    if !line.is_empty() {
+        file.write_all(format!("{line}\n").as_bytes())
+            .map_err(|error| format!("Couldn't append memory tombstone: {error}"))?;
+    }
+    Ok(())
+}
+
 /// Atomically append noticer candidates while holding the same filesystem
 /// lock as the MCP sidecar. Deduplication is part of the critical section, so
 /// a sidecar append can't land between the read and write.

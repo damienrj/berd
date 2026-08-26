@@ -301,3 +301,8 @@ export async function appendMemoryProposals(
 ): Promise<number> {
   return invoke("append_memory_proposals", { candidates });
 }
+
+/** Append a memory removal/rejection tombstone under the backend queue lock. */
+export async function appendMemoryTombstone(record: string): Promise<void> {
+  await invoke("append_memory_tombstone", { record });
+}

@@ -154,6 +154,22 @@ mod tests {
         symlink(&outside, root.join("escaped")).unwrap();
         assert!(validate(&root, &root.join("escaped/secret.md")).is_err());
     }
+    #[test]
+    fn projection_preserves_content_outside_berds_markers() {
+        let existing = format!("before\n\n{PROJECTION_BEGIN}\nold\n{PROJECTION_END}\n\nafter\n");
+        let next = splice_projection(&existing, Some("new block")).unwrap();
+        assert!(next.contains("before"));
+        assert!(next.contains("after"));
+        assert!(next.contains("new block"));
+        assert!(!next.contains("old"));
+    }
+
+    #[test]
+    fn projection_removal_keeps_the_users_content() {
+        let existing = format!("rules\n\n{PROJECTION_BEGIN}\nmemory\n{PROJECTION_END}\n");
+        let next = splice_projection(&existing, None).unwrap();
+        assert_eq!(next, "rules\n\n");
+    }
 }
 
 const PROJECTION_BEGIN: &str =

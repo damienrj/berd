@@ -176,9 +176,7 @@ fn goose_openai_api_key() -> Result<Option<String>, String> {
     if let Some(value) = env_trimmed("OPENAI_API_KEY") {
         return Ok(Some(value));
     }
-    #[cfg(target_os = "macos")]
     let mut secure_store_error = None;
-    #[cfg(target_os = "macos")]
     {
         match keyring::Entry::new("goose", "secrets") {
             Ok(entry) => match entry.get_password() {
@@ -221,7 +219,6 @@ fn goose_openai_api_key() -> Result<Option<String>, String> {
     if let Some(key) = goose_yaml_value(&secrets_path, "OPENAI_API_KEY")? {
         return Ok(Some(key));
     }
-    #[cfg(target_os = "macos")]
     if let Some(error) = secure_store_error {
         return Err(error);
     }

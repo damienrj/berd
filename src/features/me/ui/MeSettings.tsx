@@ -241,27 +241,24 @@ export function MeSettings() {
     await refresh();
   };
 
-  const handleMemoryToggle = (enabled: boolean) => {
+  const handleMemoryToggle = async (enabled: boolean) => {
     setMemoryEnabled(enabled);
-    // Turning memory on seeds the store, so the page shows a real document
-    // instead of asking for a decision the rest of the system already makes
-    // on its own — agents create the file the moment they save anything.
-    // createMeFile is a no-op when the file already exists.
-    if (enabled) {
-      void createMeFile()
-        .then(setState)
-        .catch(() => {
-          // Best-effort: a failed seed leaves the create button in place.
-        });
+    // policy.json is the source of truth. Write it before any action that
+    // reads policy (publication, MCP calls, noticer/apply).
+    await writeMemoryPolicy(enabled);
+
+    let contents = state.status === "present" ? state.contents : "";
+    if (enabled && state.status !== "present") {
+      try {
+        const created = await createMeFile();
+        setState(created);
+        if (created.status === "present") contents = created.contents;
+      } catch {
+        // A failed seed leaves the create button in place.
+      }
     }
-    // Re-publish under the new setting: off removes our managed block from
-    // the agent files other tools read; on restores it. Best-effort — the
-    // toggle itself never fails.
-    const contents = state.status === "present" ? state.contents : "";
-    void publishMeFile(contents).catch(() => {});
-    // Mirror the switch into the store, so another tool serving the same
-    // ~/.me/ honors the same decision instead of only Berd knowing.
-    void writeMemoryPolicy(enabled).catch(() => {});
+    // Off removes the managed projection; on restores it.
+    await publishMeFile(contents);
   };
 
   // The store folder, derived from wherever the spine actually is, so a file

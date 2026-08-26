@@ -138,12 +138,6 @@ export async function loadMeFile(): Promise<MeFileState> {
   const canonical = meFilePath(homeDir);
   if (await pathExists(canonical)) {
     const payload = await readTextFile(canonical);
-    // Sweep up any changes made outside Berd (text editors, other tools)
-    // into the timeline, and re-publish so hand-edits reach the agent
-    // files too. Cheap when nothing changed; attribution at this boundary
-    // is best-effort by design.
-    void tryRecordHistory(canonical, "external");
-    void tryPublish(payload.contents);
     return {
       status: "present",
       path: canonical,

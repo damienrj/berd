@@ -53,10 +53,10 @@ describe("voice setup readiness", () => {
     ).toBe(false);
   });
 
-  it("requires Berd's configured OpenAI credential for OpenAI output", () => {
+  it("requires Berd's configured OpenAI credential for either OpenAI backend", () => {
     const configured = { configured: true, ttsAvailable: true } as never;
     expect(
-      isVoiceSetupReady(pocket, null, null, "parakeet", "openai", configured),
+      isVoiceSetupReady(null, null, null, "openai", "openai", configured),
     ).toBe(true);
     expect(isVoiceSetupReady(pocket, null, null, "parakeet", "openai")).toBe(
       false,

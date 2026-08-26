@@ -49,7 +49,7 @@ function readinessDescriptionKey(
 ): string | null {
   if (inputReady && outputReady) return null;
   if (!inputReady && !outputReady) {
-    if (backend === "openai") {
+    if (inputBackend === "openai" || backend === "openai") {
       return "voice.notReadyOpenAi";
     }
     if (inputBackend === "macos") {
@@ -96,13 +96,15 @@ export function VoiceSettings() {
   const interruptionHeadingId = useId();
   const interruptionDescriptionId = useId();
   const inputReady =
-    input.backend === "macos"
-      ? Boolean(
-          macSpeechSetup.status?.supported &&
-            macSpeechSetup.status.localeSupported &&
-            macSpeechSetup.status.modelInstalled,
-        )
-      : (setup.status?.parakeetInstalled ?? false);
+    input.backend === "openai"
+      ? (openAiStatus?.configured ?? false)
+      : input.backend === "macos"
+        ? Boolean(
+            macSpeechSetup.status?.supported &&
+              macSpeechSetup.status.localeSupported &&
+              macSpeechSetup.status.modelInstalled,
+          )
+        : (setup.status?.parakeetInstalled ?? false);
   const outputReady =
     output.backend === "openai"
       ? Boolean(openAiStatus?.configured && openAiStatus.ttsAvailable)
@@ -196,6 +198,9 @@ export function VoiceSettings() {
                 <SelectItem value="parakeet">
                   {t("voice.backendParakeet")}
                 </SelectItem>
+                <SelectItem value="openai">
+                  {t("voice.backendOpenAiStt")}
+                </SelectItem>
                 {macSpeechSetup.status?.supported &&
                 macSpeechSetup.status.localeSupported ? (
                   <SelectItem value="macos">
@@ -206,7 +211,17 @@ export function VoiceSettings() {
             </Select>
           )}
           details={
-            input.backend === "macos" ? (
+            input.backend === "openai" ? (
+              <p className="text-xs text-muted-foreground">
+                {openAiError ??
+                  openAiStatus?.unavailableReason ??
+                  (openAiStatus
+                    ? t("voice.openAiSttConfigured", {
+                        model: openAiStatus.transcriptionModel,
+                      })
+                    : t("voice.openAiChecking"))}
+              </p>
+            ) : input.backend === "macos" ? (
               <MacSpeechSettings setup={macSpeechSetup} />
             ) : input.backend === "parakeet" ? (
               <PocketVoiceSetupContent

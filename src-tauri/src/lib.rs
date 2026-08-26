@@ -634,6 +634,8 @@ pub fn run() {
             commands::memory_queue::finish_memory_proposals,
             commands::memory_queue::append_memory_proposals,
             commands::memory_queue::append_memory_tombstone,
+            commands::memory_queue::append_recent_memory_entry,
+            commands::memory_queue::clear_recent_memory_entry,
             commands::terminal::start_terminal,
             commands::terminal::write_terminal,
             commands::terminal::resize_terminal,

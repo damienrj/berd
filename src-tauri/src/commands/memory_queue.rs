@@ -173,6 +173,57 @@ fn same_fact(record: &serde_json::Value, candidate: &MemoryCandidateInput) -> bo
                 .map(str::to_lowercase)
 }
 
+/// Append a recently-added receipt once, under the queue lock.
+#[tauri::command]
+pub fn append_recent_memory_entry(id: String, record: String) -> Result<(), String> {
+    let dir = memory_store_root()?.join("proposals");
+    let _lock = acquire_lock(&dir)?;
+    let path = dir.join("recent.jsonl");
+    if jsonl_records(&path)
+        .iter()
+        .any(|entry| entry.get("id").and_then(|v| v.as_str()) == Some(id.as_str()))
+    {
+        return Ok(());
+    }
+    let mut file = OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .map_err(|error| format!("Couldn't open recent memory entries: {error}"))?;
+    use std::io::Write;
+    file.write_all(format!("{}\n", record.trim()).as_bytes())
+        .map_err(|error| format!("Couldn't append recent memory entry: {error}"))
+}
+
+/// Remove one recently-added receipt under the queue lock.
+#[tauri::command]
+pub fn clear_recent_memory_entry(id: String) -> Result<(), String> {
+    let dir = memory_store_root()?.join("proposals");
+    let _lock = acquire_lock(&dir)?;
+    let path = dir.join("recent.jsonl");
+    let kept: Vec<String> = fs::read_to_string(&path)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| {
+            serde_json::from_str::<serde_json::Value>(line)
+                .ok()
+                .and_then(|value| value.get("id").and_then(|v| v.as_str()).map(str::to_owned))
+                .as_deref()
+                != Some(id.as_str())
+        })
+        .map(str::to_owned)
+        .collect();
+    fs::write(
+        &path,
+        if kept.is_empty() {
+            String::new()
+        } else {
+            format!("{}\n", kept.join("\n"))
+        },
+    )
+    .map_err(|error| format!("Couldn't update recent memory entries: {error}"))
+}
+
 /// Append a removal/rejection tombstone under the queue lock so a concurrent
 /// sidecar dedupe read never observes a partially rewritten file.
 #[tauri::command]

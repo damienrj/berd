@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   publishMeFile: vi.fn(),
   listTopics: vi.fn(),
   createTopic: vi.fn(),
+  appendRecentMemoryEntry: vi.fn(),
+  clearRecentMemoryEntry: vi.fn(),
+  appendMemoryTombstone: vi.fn(),
 }));
 
 vi.mock("@/shared/api/system", () => ({
@@ -19,6 +22,9 @@ vi.mock("@/shared/api/system", () => ({
   readTextFile: mocks.readTextFile,
   writeTextFile: mocks.writeTextFile,
   recordMeHistory: mocks.recordMeHistory,
+  appendRecentMemoryEntry: mocks.appendRecentMemoryEntry,
+  clearRecentMemoryEntry: mocks.clearRecentMemoryEntry,
+  appendMemoryTombstone: mocks.appendMemoryTombstone,
 }));
 vi.mock("../meFile", () => ({
   loadMeFile: mocks.loadMeFile,
@@ -39,7 +45,6 @@ import type { MemoryProposal } from "../meProposals";
 
 const HOME = "/home/u";
 const RECENT = `${HOME}/.me/proposals/recent.jsonl`;
-const DISMISSED = `${HOME}/.me/proposals/dismissed.jsonl`;
 
 function candidate(overrides: Partial<MemoryProposal> = {}): MemoryProposal {
   return {
@@ -68,6 +73,9 @@ beforeEach(() => {
     files[path] = next;
   });
   mocks.recordMeHistory.mockResolvedValue(true);
+  mocks.appendRecentMemoryEntry.mockResolvedValue(undefined);
+  mocks.clearRecentMemoryEntry.mockResolvedValue(undefined);
+  mocks.appendMemoryTombstone.mockResolvedValue(undefined);
   mocks.publishMeFile.mockResolvedValue(undefined);
   mocks.listTopics.mockResolvedValue([]);
 });
@@ -124,7 +132,10 @@ describe("applyMemoryEntry", () => {
       "agent:noticer",
       "Kids' soccer is Mondays.",
     );
-    expect(files[RECENT]).toContain("Kids' soccer is Mondays.");
+    expect(mocks.appendRecentMemoryEntry).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.stringContaining("Kids' soccer is Mondays."),
+    );
   });
 
   it("creates a topic when the name is one of the broad areas", async () => {
@@ -220,8 +231,10 @@ describe("deleteAddedEntry", () => {
       "Kids' soccer is Mondays.",
     );
     // Tombstoned so nothing re-adds it.
-    expect(files[DISMISSED]).toContain("Kids' soccer is Mondays.");
-    expect(await listAddedEntries()).toHaveLength(0);
+    expect(mocks.appendMemoryTombstone).toHaveBeenCalledWith(
+      expect.stringContaining("Kids' soccer is Mondays."),
+    );
+    expect(mocks.clearRecentMemoryEntry).toHaveBeenCalledWith(entry.id);
   });
 });
 

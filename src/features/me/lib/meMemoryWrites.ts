@@ -1,5 +1,7 @@
 import {
   appendMemoryTombstone,
+  appendRecentMemoryEntry,
+  clearRecentMemoryEntry,
   getHomeDir,
   pathExists,
   readTextFile,
@@ -117,46 +119,18 @@ function parseRecent(line: string): AddedMemoryEntry | null {
 }
 
 async function appendRecent(entry: AddedMemoryEntry): Promise<void> {
-  try {
-    const homeDir = await getHomeDir();
-    const path = recentPath(homeDir);
-    const existing = (await pathExists(path))
-      ? (await readTextFile(path)).contents
-      : "";
-    const line = JSON.stringify(entry);
-    if (
-      existing
-        .split("\n")
-        .some((record) => parseRecent(record.trim())?.id === entry.id)
-    ) {
-      return;
-    }
-    const next =
-      existing.endsWith("\n") || !existing ? existing : `${existing}\n`;
-    await writeTextFile(path, `${next}${line}\n`);
-  } catch (error) {
-    // Best-effort: the entry is already in memory, and losing its card is
-    // better than failing the write that put it there.
-    console.warn("[me] couldn't record recently-added entry", error);
-  }
+  await appendRecentMemoryEntry(entry.id, JSON.stringify(entry)).catch(
+    (error) => {
+      console.warn("[me] couldn't record recently-added entry", error);
+    },
+  );
 }
 
 /** Drop an entry from the recent list, by id. */
 export async function clearAddedEntry(id: string): Promise<void> {
-  try {
-    const homeDir = await getHomeDir();
-    const path = recentPath(homeDir);
-    if (!(await pathExists(path))) return;
-    const payload = await readTextFile(path);
-    const kept = payload.contents
-      .split("\n")
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .filter((line) => parseRecent(line)?.id !== id);
-    await writeTextFile(path, kept.length ? `${kept.join("\n")}\n` : "");
-  } catch (error) {
+  await clearRecentMemoryEntry(id).catch((error) => {
     console.warn("[me] couldn't clear recently-added entry", error);
-  }
+  });
 }
 
 /**

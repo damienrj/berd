@@ -306,3 +306,16 @@ export async function appendMemoryProposals(
 export async function appendMemoryTombstone(record: string): Promise<void> {
   await invoke("append_memory_tombstone", { record });
 }
+
+/** Append a recently-added memory receipt under the backend queue lock. */
+export async function appendRecentMemoryEntry(
+  id: string,
+  record: string,
+): Promise<void> {
+  await invoke("append_recent_memory_entry", { id, record });
+}
+
+/** Clear a recently-added memory receipt under the backend queue lock. */
+export async function clearRecentMemoryEntry(id: string): Promise<void> {
+  await invoke("clear_recent_memory_entry", { id });
+}

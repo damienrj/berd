@@ -123,6 +123,13 @@ async function appendRecent(entry: AddedMemoryEntry): Promise<void> {
       ? (await readTextFile(path)).contents
       : "";
     const line = JSON.stringify(entry);
+    if (
+      existing
+        .split("\n")
+        .some((record) => parseRecent(record.trim())?.id === entry.id)
+    ) {
+      return;
+    }
     const next =
       existing.endsWith("\n") || !existing ? existing : `${existing}\n`;
     await writeTextFile(path, `${next}${line}\n`);

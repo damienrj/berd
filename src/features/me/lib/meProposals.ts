@@ -66,6 +66,8 @@ export function parseProposalLine(line: string): MemoryProposal | null {
 /** Append a bullet to the end of a doc, normalizing trailing whitespace. */
 export function appendBullet(contents: string, entry: string): string {
   const bullet = `- ${entry}`;
+  if (contents.split("\n").some((line) => line.trim() === bullet))
+    return contents;
   const trimmed = contents.replace(/\s+$/, "");
   return trimmed ? `${trimmed}\n${bullet}\n` : `${bullet}\n`;
 }
@@ -103,6 +105,7 @@ export function insertIntoSection(
   entry: string,
 ): string {
   const lines = contents.split("\n");
+  if (lines.some((line) => line.trim() === `- ${entry}`)) return contents;
   const start = lines.findIndex((line) => line.trim() === sectionHeading);
   if (start === -1) return appendBullet(contents, entry);
 

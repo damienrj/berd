@@ -78,20 +78,22 @@ pub fn claim_memory_proposals() -> Result<ClaimedMemoryBatch, String> {
     let dir = memory_store_root()?.join("proposals");
     let _lock = acquire_lock(&dir)?;
     let pending = dir.join(PENDING_FILE);
-    if !pending.exists() || fs::metadata(&pending).map(|m| m.len()).unwrap_or(0) == 0 {
-        return Ok(ClaimedMemoryBatch {
-            batch_id: None,
-            contents: String::new(),
-        });
-    }
-
-    let batch_id = format!("batch-{}", std::process::id());
     let processing = dir.join(PROCESSING_FILE);
-    // Recover a batch left by an app crash before claiming newer work.
+    // Recover a batch left by an app crash before looking at newer pending
+    // work. processing.jsonl may be the only queue file after the atomic
+    // rename, so checking pending first would strand it forever.
     if !processing.exists() {
+        if !pending.exists() || fs::metadata(&pending).map(|m| m.len()).unwrap_or(0) == 0 {
+            return Ok(ClaimedMemoryBatch {
+                batch_id: None,
+                contents: String::new(),
+            });
+        }
         fs::rename(&pending, &processing)
             .map_err(|error| format!("Couldn't claim memory queue: {error}"))?;
     }
+
+    let batch_id = format!("batch-{}", std::process::id());
     let contents = fs::read_to_string(&processing)
         .map_err(|error| format!("Couldn't read claimed memory queue: {error}"))?;
     *active = Some(batch_id.clone());

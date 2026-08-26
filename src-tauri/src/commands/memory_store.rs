@@ -190,7 +190,7 @@ fn splice_projection(existing: &str, block: Option<&str>) -> Option<String> {
             return (next != existing).then_some(next);
         }
     }
-    let Some(block) = block else { return None };
+    let block = block?;
     if existing.trim().is_empty() {
         Some(format!("{block}\n"))
     } else {

@@ -57,6 +57,13 @@ const MAX_TTS_INPUT_CHARS: usize = 4096;
 #[derive(Clone, Debug, Default)]
 pub struct OpenAiVoiceState {
     playback: Arc<Mutex<PlaybackRuntime>>,
+    configured: Arc<AtomicBool>,
+}
+
+impl OpenAiVoiceState {
+    pub(crate) fn is_configured(&self) -> bool {
+        self.configured.load(Ordering::Acquire)
+    }
 }
 
 #[derive(Debug)]
@@ -382,6 +389,7 @@ pub fn get_openai_voice_status(
     // the credential resolver used when a stream starts.
     let environment_key = env_trimmed("OPENAI_API_KEY");
     let configured = openai_voice_configured(provider_configured, environment_key.as_deref());
+    state.configured.store(configured, Ordering::Release);
     let playback_speed = state
         .playback
         .lock()
@@ -1238,6 +1246,16 @@ mod tests {
             started + grace,
         ));
         assert_eq!(drained_at, None);
+    }
+
+    #[test]
+    fn configured_readiness_does_not_require_reading_the_secret() {
+        let state = OpenAiVoiceState::default();
+        assert!(!state.is_configured());
+
+        state.configured.store(true, Ordering::Release);
+
+        assert!(state.is_configured());
     }
 
     #[cfg(target_os = "macos")]

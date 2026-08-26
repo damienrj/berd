@@ -204,7 +204,6 @@ export async function statFile(path: string): Promise<FileStatPayload> {
   return invoke("stat_file", { path });
 }
 
-
 /**
  * Create a text file (and any missing parent directories) only if it does
  * not already exist. Fails rather than overwriting existing content.

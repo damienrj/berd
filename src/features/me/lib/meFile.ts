@@ -188,6 +188,20 @@ export async function createMeFile(): Promise<MeFileState> {
  * record it in the timeline attributed to them. The write is the contract;
  * history is best-effort.
  */
+/**
+ * Explicitly reconcile an externally edited spine while the Memory UI is
+ * open. Unlike loadMeFile this is intentionally a mutation: record a dirty
+ * diff as unknown/external and refresh the managed projection. Cheap/no-op
+ * when Berd already recorded the same contents.
+ */
+export async function syncExternalMeFile(
+  path: string,
+  contents: string,
+): Promise<void> {
+  await tryRecordHistory(path, "external");
+  await tryPublish(contents);
+}
+
 export async function saveMeFile(
   path: string,
   contents: string,

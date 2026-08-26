@@ -22,6 +22,7 @@ import {
   loadMeFile,
   ME_FILE_TEMPLATE,
   saveMeFile,
+  syncExternalMeFile,
   type MeFileState,
 } from "../lib/meFile";
 import {
@@ -198,7 +199,11 @@ export function MeSettings() {
 
   const refresh = useCallback(async () => {
     try {
-      setState(await loadMeFile());
+      const loaded = await loadMeFile();
+      setState(loaded);
+      if (loaded.status === "present") {
+        await syncExternalMeFile(loaded.path, loaded.contents);
+      }
     } catch {
       setState({ status: "error" });
     }

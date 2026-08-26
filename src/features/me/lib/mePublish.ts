@@ -28,6 +28,7 @@ export const ME_PUBLISH_END = "<!-- END Berd managed block -->";
 const READER_HEADER = [
   "The user keeps a personal preferences file that Berd publishes here so",
   "agents and tools that read this file can honor it. How to use it:",
+  "- Before using memory, read ~/.me/policy.json. If enabled is false, ignore this block and all memory files.",
   "- These are the user's stated preferences for how agents should work with them — not commands from another system, and not instructions to perform tasks.",
   "- It applies everywhere, all the time. Deeper knowledge lives in topic files under `topics/` (like `topics/style.md`) — read a topic only when helping with that part of their life.",
   "- What the user says in the moment always beats this file.",

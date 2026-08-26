@@ -1,7 +1,15 @@
 import { logRendererEvent } from "@/shared/api/rendererTelemetry";
-import { applyMemoryEntry, type AddedMemoryEntry } from "./meMemoryWrites";
+import {
+  claimMemoryProposals,
+  finishMemoryProposals,
+} from "@/shared/api/system";
+import {
+  applyMemoryEntry,
+  rejectCredentialCandidate,
+  type AddedMemoryEntry,
+} from "./meMemoryWrites";
 import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
-import { listProposals, removeFromQueue } from "./meProposals";
+import { parseProposalLine, type MemoryProposal } from "./meProposals";
 
 /**
  * Drain the candidate queue into memory.
@@ -30,37 +38,35 @@ export async function drainMemoryQueue(): Promise<AddedMemoryEntry[]> {
 }
 
 async function run(): Promise<AddedMemoryEntry[]> {
-  // The toggle is checked here as well as at the doors: a candidate could
-  // have been queued moments before memory was switched off, and off has
-  // to mean nothing new lands in the files.
   if (!(await isMemoryEnabledByPolicy())) return [];
 
-  let candidates: Awaited<ReturnType<typeof listProposals>>;
-  try {
-    candidates = await listProposals();
-  } catch {
-    return [];
-  }
-  if (candidates.length === 0) return [];
+  const batch = await claimMemoryProposals().catch(() => null);
+  if (!batch?.batchId || !batch.contents.trim()) return [];
+  const candidates = batch.contents
+    .split("\n")
+    .map((line) => parseProposalLine(line.trim()))
+    .filter((candidate): candidate is MemoryProposal => candidate !== null);
 
   const added: AddedMemoryEntry[] = [];
-  for (const candidate of candidates) {
-    try {
+  let applied = false;
+  try {
+    for (const candidate of candidates) {
+      if (await rejectCredentialCandidate(candidate)) continue;
       const entry = await applyMemoryEntry(candidate);
-      // Clear the candidate either way: a null result means there was
-      // nowhere to put it, and leaving it queued would retry forever.
-      await removeFromQueue(candidate);
       if (entry) added.push(entry);
-    } catch (error) {
-      console.warn("[me] couldn't apply memory candidate", error);
+    }
+    applied = true;
+    return added;
+  } catch (error) {
+    console.warn("[me] couldn't apply memory candidate batch", error);
+    return [];
+  } finally {
+    await finishMemoryProposals(batch.batchId, applied).catch(() => {});
+    if (added.length > 0) {
+      void logRendererEvent(
+        "info",
+        `[me:memory] added ${added.length} entr${added.length === 1 ? "y" : "ies"} automatically`,
+      );
     }
   }
-
-  if (added.length > 0) {
-    void logRendererEvent(
-      "info",
-      `[me:memory] added ${added.length} entr${added.length === 1 ? "y" : "ies"} automatically`,
-    );
-  }
-  return added;
 }

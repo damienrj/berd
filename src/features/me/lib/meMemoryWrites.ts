@@ -158,6 +158,22 @@ export async function clearAddedEntry(id: string): Promise<void> {
  *
  * Returns the entry, or null when nothing was written.
  */
+export async function rejectCredentialCandidate(
+  candidate: MemoryProposal,
+): Promise<boolean> {
+  if (!looksLikeCredential(candidate.content)) return false;
+  await appendTombstone({
+    id: candidate.id,
+    content: candidate.content,
+    topic: candidate.topic,
+  });
+  void logRendererEvent(
+    "warn",
+    "[me:memory] refused and tombstoned an entry that looked like a credential",
+  );
+  return true;
+}
+
 export async function applyMemoryEntry(
   candidate: MemoryProposal,
 ): Promise<AddedMemoryEntry | null> {
@@ -165,13 +181,7 @@ export async function applyMemoryEntry(
   // case: a saved secret is also published to the agent files other tools
   // read and committed to the store's history, so deleting the entry leaves
   // copies behind. Prompts ask models not to do this; the check makes it so.
-  if (looksLikeCredential(candidate.content)) {
-    void logRendererEvent(
-      "warn",
-      "[me:memory] refused an entry that looked like a credential",
-    );
-    return null;
-  }
+  if (await rejectCredentialCandidate(candidate)) return null;
 
   const topicName = candidate.topic?.trim() ? candidate.topic.trim() : null;
 
@@ -264,7 +274,7 @@ export async function deleteAddedEntry(entry: AddedMemoryEntry): Promise<void> {
       }
     }
   }
-  await recordDeletionTombstone(entry);
+  await appendTombstone(entry);
   await clearAddedEntry(entry.id);
 }
 
@@ -273,7 +283,11 @@ export async function deleteAddedEntry(entry: AddedMemoryEntry): Promise<void> {
  * it. Shares the dismissal file the proposal flow already checks, so one
  * "no" covers both doors.
  */
-async function recordDeletionTombstone(entry: AddedMemoryEntry): Promise<void> {
+async function appendTombstone(entry: {
+  id: string;
+  content: string;
+  topic: string | null;
+}): Promise<void> {
   try {
     const homeDir = await getHomeDir();
     const path = `${homeDir}/.me/proposals/dismissed.jsonl`;
@@ -290,7 +304,7 @@ async function recordDeletionTombstone(entry: AddedMemoryEntry): Promise<void> {
       existing.endsWith("\n") || !existing ? existing : `${existing}\n`;
     await writeTextFile(path, `${next}${line}\n`);
   } catch (error) {
-    console.warn("[me] couldn't tombstone deleted entry", error);
+    console.warn("[me] couldn't tombstone memory entry", error);
   }
 }
 

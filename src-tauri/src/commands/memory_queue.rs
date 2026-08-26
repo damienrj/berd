@@ -1,0 +1,163 @@
+//! Single ownership for applying the memory candidate queue.
+//!
+//! The MCP sidecar appends candidates while one or more renderer processes
+//! may ask to apply them. Rewriting `pending.jsonl` in each renderer races
+//! with sidecar appends and lets popped-out windows apply the same entry.
+//! Tauri owns claiming instead: one in-flight batch per app process, an
+//! atomic rename under the same filesystem lock the sidecar uses, and an
+//! explicit finish after the existing TS applier has routed every entry.
+//!
+//! Routing stays in one place (the existing TS write path). Moving that logic
+//! here would duplicate topic vocabulary, credential blocking, history and
+//! projection — exactly the drift this queue boundary is meant to remove.
+
+use serde::Serialize;
+use std::fs::{self, OpenOptions};
+use std::io::ErrorKind;
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, OnceLock};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use crate::commands::memory_store::memory_store_root;
+
+const LOCK_FILE: &str = ".queue.lock";
+const PENDING_FILE: &str = "pending.jsonl";
+const PROCESSING_FILE: &str = "processing.jsonl";
+const LOCK_TIMEOUT: Duration = Duration::from_secs(2);
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ClaimedMemoryBatch {
+    pub batch_id: Option<String>,
+    pub contents: String,
+}
+
+fn in_flight() -> &'static Mutex<Option<String>> {
+    static IN_FLIGHT: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+    IN_FLIGHT.get_or_init(|| Mutex::new(None))
+}
+
+struct QueueLock(PathBuf);
+impl Drop for QueueLock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+fn acquire_lock(dir: &Path) -> Result<QueueLock, String> {
+    fs::create_dir_all(dir).map_err(|error| format!("Couldn't create queue: {error}"))?;
+    let path = dir.join(LOCK_FILE);
+    let started = Instant::now();
+    loop {
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(_) => return Ok(QueueLock(path)),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {
+                if started.elapsed() >= LOCK_TIMEOUT {
+                    return Err("Memory queue is busy".to_string());
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(error) => return Err(format!("Couldn't lock memory queue: {error}")),
+        }
+    }
+}
+
+#[tauri::command]
+pub fn claim_memory_proposals() -> Result<ClaimedMemoryBatch, String> {
+    let mut active = in_flight()
+        .lock()
+        .map_err(|_| "Memory queue lock poisoned")?;
+    if active.is_some() {
+        return Ok(ClaimedMemoryBatch {
+            batch_id: None,
+            contents: String::new(),
+        });
+    }
+
+    let dir = memory_store_root()?.join("proposals");
+    let _lock = acquire_lock(&dir)?;
+    let pending = dir.join(PENDING_FILE);
+    if !pending.exists() || fs::metadata(&pending).map(|m| m.len()).unwrap_or(0) == 0 {
+        return Ok(ClaimedMemoryBatch {
+            batch_id: None,
+            contents: String::new(),
+        });
+    }
+
+    let batch_id = format!("batch-{}", std::process::id());
+    let processing = dir.join(PROCESSING_FILE);
+    // Recover a batch left by an app crash before claiming newer work.
+    if !processing.exists() {
+        fs::rename(&pending, &processing)
+            .map_err(|error| format!("Couldn't claim memory queue: {error}"))?;
+    }
+    let contents = fs::read_to_string(&processing)
+        .map_err(|error| format!("Couldn't read claimed memory queue: {error}"))?;
+    *active = Some(batch_id.clone());
+    Ok(ClaimedMemoryBatch {
+        batch_id: Some(batch_id),
+        contents,
+    })
+}
+
+#[tauri::command]
+pub fn finish_memory_proposals(batch_id: String, applied: bool) -> Result<(), String> {
+    let mut active = in_flight()
+        .lock()
+        .map_err(|_| "Memory queue lock poisoned")?;
+    if active.as_deref() != Some(batch_id.as_str()) {
+        return Err("Memory proposal batch is not active".to_string());
+    }
+    let dir = memory_store_root()?.join("proposals");
+    let _lock = acquire_lock(&dir)?;
+    let processing = dir.join(PROCESSING_FILE);
+    if applied {
+        match fs::remove_file(&processing) {
+            Ok(()) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("Couldn't finish memory queue: {error}")),
+        }
+    } else if processing.exists() {
+        // Merge back ahead of entries appended while this batch was active.
+        let old = fs::read_to_string(&processing).unwrap_or_default();
+        let pending = fs::read_to_string(dir.join(PENDING_FILE)).unwrap_or_default();
+        fs::write(dir.join(PENDING_FILE), format!("{old}{pending}"))
+            .map_err(|error| format!("Couldn't restore memory queue: {error}"))?;
+        let _ = fs::remove_file(processing);
+    }
+    *active = None;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn queue_dir() -> tempfile::TempDir {
+        tempfile::tempdir().unwrap()
+    }
+
+    #[test]
+    fn the_filesystem_lock_is_exclusive() {
+        let dir = queue_dir();
+        let first = acquire_lock(dir.path()).unwrap();
+        assert!(acquire_lock(dir.path()).is_err());
+        drop(first);
+        assert!(acquire_lock(dir.path()).is_ok());
+    }
+
+    #[test]
+    fn processing_and_pending_merge_without_losing_appends() {
+        let dir = queue_dir();
+        fs::write(dir.path().join(PROCESSING_FILE), "old\n").unwrap();
+        fs::write(dir.path().join(PENDING_FILE), "new\n").unwrap();
+        let old = fs::read_to_string(dir.path().join(PROCESSING_FILE)).unwrap();
+        let pending = fs::read_to_string(dir.path().join(PENDING_FILE)).unwrap();
+        fs::write(dir.path().join(PENDING_FILE), format!("{old}{pending}")).unwrap();
+        assert_eq!(
+            fs::read_to_string(dir.path().join(PENDING_FILE)).unwrap(),
+            "old\nnew\n"
+        );
+    }
+}

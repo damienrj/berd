@@ -16,6 +16,8 @@
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 
@@ -308,15 +310,47 @@ fn jsonl_contains(path: &PathBuf, content: &str, topic: Option<&str>) -> bool {
         .any(|record| same_proposal(&record, content, topic))
 }
 
+struct QueueLock(PathBuf);
+impl Drop for QueueLock {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+fn acquire_queue_lock(dir: &Path) -> Result<QueueLock, String> {
+    let path = dir.join(".queue.lock");
+    let started = Instant::now();
+    loop {
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(_) => return Ok(QueueLock(path)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                if started.elapsed() >= Duration::from_secs(2) {
+                    return Err("Memory queue is busy; try again shortly".to_string());
+                }
+                thread::sleep(Duration::from_millis(20));
+            }
+            Err(error) => return Err(format!("Couldn't lock the memory queue: {error}")),
+        }
+    }
+}
+
 fn propose_memory(content: &str, topic: Option<&str>) -> Result<String, String> {
     let content = content.trim();
     if content.is_empty() {
         return Err("Nothing to propose — content is required.".to_string());
     }
+    if content.chars().count() > 300 {
+        return Err("Memory entries must be 300 characters or fewer.".to_string());
+    }
     let topic = topic.map(str::trim).filter(|t| !t.is_empty());
 
     let dir = me_dir()?.join("proposals");
     fs::create_dir_all(&dir).map_err(|e| format!("Couldn't queue the proposal: {e}"))?;
+    let _lock = acquire_queue_lock(&dir)?;
 
     // Dismissals are durable: a tombstoned proposal doesn't come back,
     // and an already-pending one isn't queued twice.
@@ -336,7 +370,9 @@ fn propose_memory(content: &str, topic: Option<&str>) -> Result<String, String> 
         "ts": now_epoch_seconds(),
         "content": content,
         "topic": topic,
-        "agent": std::env::var("BERD_AGENT_NAME").ok().filter(|a| !a.is_empty()),
+        // MCP has no persona/session identity. "Agent" is honest and stable;
+        // the noticer path carries its explicit actor separately.
+        "agent": "Agent",
         "host": "berd",
     });
     let path = dir.join("pending.jsonl");

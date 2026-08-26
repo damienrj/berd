@@ -97,6 +97,7 @@ import { findExistingDraft } from "@/features/chat/lib/newChat";
 import { DEFAULT_CHAT_TITLE } from "@/features/chat/lib/sessionTitle";
 import { useAppStartup } from "./hooks/useAppStartup";
 import { useCompletionNotifications } from "@/shared/hooks/useCompletionNotifications";
+import { useMemoryNoticer } from "@/features/me/hooks/useMemoryNoticer";
 import { useHomeSessionStateSync } from "./hooks/useHomeSessionStateSync";
 import { useHomeWidgetStore } from "@/features/home/stores/homeWidgetStore";
 import { runPinnedPrompt } from "@/features/home/lib/runPinnedPrompt";
@@ -1024,6 +1025,7 @@ export function AppShell({
   );
 
   useCompletionNotifications(handleNavigateToSession);
+  useMemoryNoticer();
 
   useEffect(() => {
     let didCancel = false;

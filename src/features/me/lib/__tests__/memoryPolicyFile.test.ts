@@ -79,6 +79,6 @@ describe("writeMemoryPolicy", () => {
       contents: JSON.stringify({ enabled: true }),
     });
     mocks.writeTextFile.mockRejectedValue(new Error("read-only"));
-    await expect(writeMemoryPolicy(false)).resolves.toBeUndefined();
+    await expect(writeMemoryPolicy(false)).resolves.toBe(false);
   });
 });

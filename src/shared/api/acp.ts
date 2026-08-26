@@ -118,7 +118,6 @@ function resolveProvidersCatalog(providers: AcpProvider[]): AcpProvider[] {
 
 const BERD_INTERACTION_NORMS_SYSTEM_PROMPT_KEY = "berd_interaction_norms";
 const BERD_APP_CONTEXT_SYSTEM_PROMPT_KEY = "berd_app_context";
-const BERD_ME_FILE_SYSTEM_PROMPT_KEY = "berd_me_file";
 const BERD_STYLE_GUIDELINES_SYSTEM_PROMPT_KEY = "berd_style_guidelines";
 const LEGACY_STYLE_GUIDELINES_SYSTEM_PROMPT_KEY =
   "goose_internal_style_guidelines";
@@ -205,14 +204,6 @@ async function acpSendMessageNow(
       sessionId,
       BERD_APP_CONTEXT_SYSTEM_PROMPT_KEY,
       berdctlPreamble ?? "",
-    );
-    // Goose reads ~/.agents/AGENTS.md as global hints, where Berd publishes
-    // the memory block. Clear the old keyed prompt in upgraded sessions so
-    // the spine has exactly one delivery path.
-    await directAcp.appendSessionSystemPrompt(
-      sessionId,
-      BERD_ME_FILE_SYSTEM_PROMPT_KEY,
-      "",
     );
     await directAcp.appendSessionSystemPrompt(
       sessionId,

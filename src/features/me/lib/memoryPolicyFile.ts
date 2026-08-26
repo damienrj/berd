@@ -70,12 +70,12 @@ export async function isMemoryEnabledByPolicy(): Promise<boolean> {
 
 /**
  * Writes the canonical switch into the store, preserving any keys another host put
- * there. Never throws: failing to write the mirror must not stop the toggle
- * from working inside Berd.
+ * there. Returns false when the user-owned policy could not be changed; callers
+ * must not present a state that differs from this file.
  */
-export async function writeMemoryPolicy(enabled: boolean): Promise<void> {
+export async function writeMemoryPolicy(enabled: boolean): Promise<boolean> {
   const path = await policyPath();
-  if (!path) return;
+  if (!path) return false;
   try {
     const existing = (await readMemoryPolicy()) ?? {};
     const next = { ...existing, enabled };
@@ -90,7 +90,9 @@ export async function writeMemoryPolicy(enabled: boolean): Promise<void> {
       "policy",
       enabled ? "Memory turned on" : "Memory turned off",
     ).catch(() => {});
+    return true;
   } catch (error) {
-    console.warn("[me:policy] failed to mirror the memory switch", error);
+    console.warn("[me:policy] failed to write the memory switch", error);
+    return false;
   }
 }

@@ -273,16 +273,10 @@ describe("acpSendMessage", () => {
     expect(mockAppendSessionSystemPrompt).toHaveBeenNthCalledWith(
       5,
       sessionId,
-      "berd_me_file",
-      "",
-    );
-    expect(mockAppendSessionSystemPrompt).toHaveBeenNthCalledWith(
-      6,
-      sessionId,
       "client_system_prompt",
       "You are Starfriend.",
     );
-    expect(mockAppendSessionSystemPrompt).toHaveBeenCalledTimes(6);
+    expect(mockAppendSessionSystemPrompt).toHaveBeenCalledTimes(5);
   });
 
   it("adds the default style guidelines when unset", async () => {
@@ -383,30 +377,6 @@ describe("acpSendMessage", () => {
     expect(blocks[0].text).toContain(INTERACTION_NORMS_PREAMBLE);
     expect(blocks[0].text.indexOf(INTERACTION_NORMS_PREAMBLE)).toBeLessThan(
       blocks[0].text.indexOf("You are Starfriend."),
-    );
-  });
-
-  it("clears the legacy me.md keyed prompt for goose sessions", async () => {
-    mockGetMePreamble.mockReturnValue(
-      "[The user's file]\n- Keep answers brief.",
-    );
-
-    const sessionRegistry = await import("../acpSessionRegistry");
-    const { acpSendMessage } = await import("../acp");
-
-    sessionRegistry.registerPreparedSession(
-      "acp-session-me-file",
-      "goose",
-      "/tmp/project",
-      "test-model",
-    );
-
-    await acpSendMessage("acp-session-me-file", "hello", {});
-
-    expect(mockAppendSessionSystemPrompt).toHaveBeenCalledWith(
-      "acp-session-me-file",
-      "berd_me_file",
-      "",
     );
   });
 

@@ -242,10 +242,14 @@ export function MeSettings() {
   };
 
   const handleMemoryToggle = async (enabled: boolean) => {
+    // policy.json is the source of truth. Don't present a toggle state the
+    // store failed to persist.
+    if (!(await writeMemoryPolicy(enabled))) {
+      const policy = await readMemoryPolicy();
+      setMemoryEnabled(policy?.enabled ?? true);
+      return;
+    }
     setMemoryEnabled(enabled);
-    // policy.json is the source of truth. Write it before any action that
-    // reads policy (publication, MCP calls, noticer/apply).
-    await writeMemoryPolicy(enabled);
 
     let contents = state.status === "present" ? state.contents : "";
     if (enabled && state.status !== "present") {

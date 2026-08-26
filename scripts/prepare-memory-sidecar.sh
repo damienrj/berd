@@ -11,7 +11,7 @@ set -euo pipefail
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/prepare-berd-memory-mcp-sidecar.sh [target-triple]
+Usage: scripts/prepare-memory-sidecar.sh [target-triple]
 
 Builds the berd-memory workspace crate in release mode and copies the binary
 into src-tauri/binaries with the target triple suffix required by Tauri.

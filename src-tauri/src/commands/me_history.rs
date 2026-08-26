@@ -12,6 +12,7 @@
 //! - Only memory docs are ever staged (the spine and `topics/*.md`). Other
 //!   tools may keep their own files in the same folder; we never touch them.
 
+#[cfg(not(test))]
 use crate::commands::memory_store::validate_memory_path;
 use git2::{Repository, Signature};
 use std::path::{Path, PathBuf};

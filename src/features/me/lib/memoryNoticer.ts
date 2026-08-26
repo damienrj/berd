@@ -1,18 +1,13 @@
 import {
-  deleteSession,
-  newSession,
-  promptForText,
-  setModel,
-  setSessionSystemPrompt,
-} from "@/shared/api/acpApi";
-import { getClient } from "@/shared/api/acpConnection";
+  runZeroToolOneShot,
+  type OneShotExecutionTarget,
+} from "@/shared/api/zeroToolOneShot";
 import {
   getHomeDir,
   pathExists,
   readTextFile,
   writeTextFile,
 } from "@/shared/api/system";
-import { readDefaultProviderReadiness } from "@/features/providers/defaultProviderReadiness";
 import { logRendererEvent } from "@/shared/api/rendererTelemetry";
 import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 import { MEMORY_TOPIC_VOCABULARY } from "./memoryTopicVocabulary";
@@ -211,76 +206,26 @@ export async function queueNoticedProposals(
   return fresh.length;
 }
 
-/**
- * Removes all extensions from the hidden session, leaving it with zero
- * tools — even a transcript full of adversarial text can only produce
- * output we parse, never actions. Same measure as the security
- * explanation one-shot.
- */
-async function removeAllSessionExtensions(sessionId: string): Promise<void> {
-  const client = await getClient();
-  const { extensions } = await client.goose.GooseUnstableSessionExtensionsList({
-    sessionId,
-  });
-  await Promise.all(
-    extensions.map((ext) =>
-      client.goose.GooseUnstableSessionExtensionsRemove({
-        sessionId,
-        name: ext.type === "mcp" ? ext.server.name : ext.name,
-      }),
-    ),
-  );
-}
-
 async function runExtraction(
   transcript: string,
   existingTopics: string[],
+  target: OneShotExecutionTarget,
 ): Promise<NoticedCandidate[]> {
-  const readiness = await readDefaultProviderReadiness();
-  if (readiness.status !== "ready") {
-    void logRendererEvent(
-      "info",
-      `[me:noticer] extraction skipped: default provider ${readiness.status}`,
-    );
-    return [];
-  }
+  const userPrompt = `The person's messages from the conversation:
 
-  const session = await newSession("/tmp", {
-    hidden: true,
-    providerId: readiness.providerId,
+${transcript}`;
+  const output = await runZeroToolOneShot({
+    userPrompt,
+    systemPrompt: buildNoticerSystemPrompt(existingTopics),
+    target,
+    timeoutMs: EXTRACTION_TIMEOUT_MS,
   });
-  try {
-    if (readiness.modelId) {
-      await setModel(session.sessionId, readiness.modelId);
-    }
-    await removeAllSessionExtensions(session.sessionId);
-    await setSessionSystemPrompt(
-      session.sessionId,
-      buildNoticerSystemPrompt(existingTopics),
-    );
-    const output = await promptForText(
-      session.sessionId,
-      [
-        {
-          type: "text",
-          text: `The person's messages from the conversation:\n\n${transcript}`,
-        },
-      ],
-      EXTRACTION_TIMEOUT_MS,
-    );
-    const candidates = parseNoticerOutput(output, existingTopics);
-    void logRendererEvent(
-      "info",
-      `[me:noticer] extraction returned ${output ? `${output.length} chars` : "null"}, parsed ${candidates.length} candidate(s)`,
-    );
-    return candidates;
-  } finally {
-    try {
-      await deleteSession(session.sessionId);
-    } catch {
-      // Best-effort cleanup; a leaked hidden session must not block.
-    }
-  }
+  const candidates = parseNoticerOutput(output, existingTopics);
+  void logRendererEvent(
+    "info",
+    `[me:noticer] extraction returned ${output ? `${output.length} chars` : "null"}, parsed ${candidates.length} candidate(s)`,
+  );
+  return candidates;
 }
 
 /**
@@ -290,7 +235,8 @@ async function runExtraction(
  */
 export async function noticeFromTranscript(
   transcript: string,
-  sessionId?: string,
+  sessionId: string,
+  target: OneShotExecutionTarget,
 ): Promise<number> {
   try {
     if (!(await isMemoryEnabledByPolicy())) return 0;
@@ -299,7 +245,7 @@ export async function noticeFromTranscript(
 
     const topics = await listTopics().catch(() => []);
     const topicLabels = topics.map((topic) => topic.label);
-    const candidates = await runExtraction(trimmed, topicLabels);
+    const candidates = await runExtraction(trimmed, topicLabels, target);
     // The extraction is a round trip to a model, so the user can turn memory
     // off while this pass is in flight. Re-check before writing: the off state
     // must mean nothing new enters the queue, not "nothing new starts".

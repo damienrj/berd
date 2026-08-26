@@ -2,6 +2,7 @@ import { logRendererEvent } from "@/shared/api/rendererTelemetry";
 import { isTextContent, type Message } from "@/shared/types/messages";
 import { drainMemoryQueue } from "./memoryAutoApply";
 import { noticeFromTranscript } from "./memoryNoticer";
+import type { OneShotExecutionTarget } from "@/shared/api/zeroToolOneShot";
 
 /**
  * Idle trigger for the memory noticer.
@@ -44,6 +45,7 @@ export function userTranscript(messages: Message[]): string {
 export function scheduleNoticerPass(
   sessionId: string,
   getMessages: () => Message[],
+  target: OneShotExecutionTarget,
   options?: { delayMs?: number },
 ): void {
   const existing = idleTimers.get(sessionId);
@@ -52,7 +54,7 @@ export function scheduleNoticerPass(
   }
   const timer = setTimeout(() => {
     idleTimers.delete(sessionId);
-    void runPass(sessionId, getMessages);
+    void runPass(sessionId, getMessages, target);
   }, options?.delayMs ?? IDLE_DELAY_MS);
   idleTimers.set(sessionId, timer);
 }
@@ -60,6 +62,7 @@ export function scheduleNoticerPass(
 async function runPass(
   sessionId: string,
   getMessages: () => Message[],
+  target: OneShotExecutionTarget,
 ): Promise<void> {
   try {
     const messages = getMessages();
@@ -86,7 +89,7 @@ async function runPass(
       "info",
       `[me:noticer] pass starting for ${sessionId}: ${fresh.length} new messages, ${transcript.length} chars of user text (whole conversation)`,
     );
-    const queued = await noticeFromTranscript(transcript, sessionId);
+    const queued = await noticeFromTranscript(transcript, sessionId, target);
     void logRendererEvent(
       "info",
       `[me:noticer] pass finished for ${sessionId}: queued ${queued} candidate(s)`,

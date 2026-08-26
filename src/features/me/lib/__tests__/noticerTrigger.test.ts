@@ -56,10 +56,20 @@ describe("scheduleNoticerPass", () => {
   it("debounces: rescheduling resets the timer, one pass per lull", async () => {
     vi.useFakeTimers();
     const messages = [userMessage("First.")];
-    scheduleNoticerPass("s1", () => messages, { delayMs: 1000 });
+    scheduleNoticerPass(
+      "s1",
+      () => messages,
+      { providerId: "p", modelId: "m" },
+      { delayMs: 1000 },
+    );
     vi.advanceTimersByTime(600);
     messages.push(userMessage("Second."));
-    scheduleNoticerPass("s1", () => messages, { delayMs: 1000 });
+    scheduleNoticerPass(
+      "s1",
+      () => messages,
+      { providerId: "p", modelId: "m" },
+      { delayMs: 1000 },
+    );
     vi.advanceTimersByTime(600);
     expect(mocks.noticeFromTranscript).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(500);
@@ -70,12 +80,22 @@ describe("scheduleNoticerPass", () => {
   it("triggers on new user text but extracts the whole conversation", async () => {
     vi.useFakeTimers();
     const messages = [userMessage("Old fact.")];
-    scheduleNoticerPass("s2", () => messages, { delayMs: 10 });
+    scheduleNoticerPass(
+      "s2",
+      () => messages,
+      { providerId: "p", modelId: "m" },
+      { delayMs: 10 },
+    );
     await vi.advanceTimersByTimeAsync(20);
     expect(mocks.noticeFromTranscript).toHaveBeenCalledTimes(1);
 
     messages.push(assistantMessage("ok"), userMessage("New fact."));
-    scheduleNoticerPass("s2", () => messages, { delayMs: 10 });
+    scheduleNoticerPass(
+      "s2",
+      () => messages,
+      { providerId: "p", modelId: "m" },
+      { delayMs: 10 },
+    );
     await vi.advanceTimersByTimeAsync(20);
     expect(mocks.noticeFromTranscript).toHaveBeenCalledTimes(2);
     // Single messages in isolation read as nothing worth keeping, so the
@@ -88,10 +108,20 @@ describe("scheduleNoticerPass", () => {
   it("skips the pass entirely when there is no new user text", async () => {
     vi.useFakeTimers();
     const messages = [userMessage("Only fact.")];
-    scheduleNoticerPass("s3", () => messages, { delayMs: 10 });
+    scheduleNoticerPass(
+      "s3",
+      () => messages,
+      { providerId: "p", modelId: "m" },
+      { delayMs: 10 },
+    );
     await vi.advanceTimersByTimeAsync(20);
     messages.push(assistantMessage("assistant only"));
-    scheduleNoticerPass("s3", () => messages, { delayMs: 10 });
+    scheduleNoticerPass(
+      "s3",
+      () => messages,
+      { providerId: "p", modelId: "m" },
+      { delayMs: 10 },
+    );
     await vi.advanceTimersByTimeAsync(20);
     expect(mocks.noticeFromTranscript).toHaveBeenCalledTimes(1);
   });

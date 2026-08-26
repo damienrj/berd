@@ -354,10 +354,23 @@ export async function dispatchPrompt(
       // Memory noticer: after a completed turn, schedule the debounced
       // idle extraction pass over the user's new messages. Best-effort
       // and gated on the memory toggle inside the pass itself.
-      scheduleNoticerPass(
-        sessionId,
-        () => useChatStore.getState().messagesBySession[sessionId] ?? [],
-      );
+      const executionTarget = useChatSessionStore
+        .getState()
+        .getSession(sessionId)?.executionTarget;
+      if (
+        executionTarget?.harnessId === "goose" &&
+        executionTarget.modelProviderId &&
+        executionTarget.modelId
+      ) {
+        scheduleNoticerPass(
+          sessionId,
+          () => useChatStore.getState().messagesBySession[sessionId] ?? [],
+          {
+            providerId: executionTarget.modelProviderId,
+            modelId: executionTarget.modelId,
+          },
+        );
+      }
     }
   } catch (err) {
     preCommitRejected = err instanceof PreCommitSendRejectedError;

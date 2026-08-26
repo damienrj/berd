@@ -80,7 +80,7 @@ export function buildTopicIndexBlock(topics: TopicIndexEntry[]): string | null {
     // nothing.
     // Instruction first, fact second: models latch onto a leading "no
     // topics yet" as a dead end and skip the rest of the sentence.
-    return "[Offer to remember durable facts about the user — schedules, people, preferences — with the propose_memory tool if you have it. They have no memory topics yet, so a topic name in the proposal creates the topic on their approval.]";
+    return "[Offer to remember durable facts about the user — schedules, people, preferences — with the propose_memory tool if you have it. They have no memory topics yet, so a topic name creates the topic when Berd saves it.]";
   }
   const lines = topics.map((topic) => {
     const description = topic.description ? `: ${topic.description}` : "";

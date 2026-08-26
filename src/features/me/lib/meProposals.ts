@@ -12,8 +12,8 @@
 
 export interface MemoryProposal {
   /**
-   * Stable id written by the server. Approve/dismiss operate on this —
-   * never on timestamp+text, so identical proposals stay distinct.
+   * Stable id written by the server. Apply/remove/recent-receipt operations
+   * use this rather than timestamp+text, so identical entries stay distinct.
    * Records from before ids get a synthesized one from ts+content.
    */
   id: string;

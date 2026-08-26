@@ -15,7 +15,7 @@ import { listAddedEntries } from "../lib/meMemoryWrites";
  */
 const POLL_INTERVAL_MS = 30_000;
 
-export function useMemoryProposalsPending(): number {
+export function useAddedMemoriesPending(): number {
   const [count, setCount] = useState(0);
 
   const refresh = useCallback(async () => {

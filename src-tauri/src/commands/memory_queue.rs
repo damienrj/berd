@@ -24,7 +24,6 @@ use crate::commands::memory_store::memory_store_root;
 const LOCK_FILE: &str = ".queue.lock";
 const PENDING_FILE: &str = "pending.jsonl";
 const PROCESSING_FILE: &str = "processing.jsonl";
-const LOCK_TIMEOUT: Duration = Duration::from_secs(2);
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -53,7 +52,19 @@ fn acquire_lock(dir: &Path) -> Result<QueueLock, String> {
         match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => return Ok(QueueLock(path)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {
-                if started.elapsed() >= LOCK_TIMEOUT {
+                // A process can die while holding this create-new lock. A
+                // stale marker must not disable memory permanently.
+                let stale = fs::metadata(&path)
+                    .and_then(|metadata| metadata.modified())
+                    .ok()
+                    .and_then(|modified| modified.elapsed().ok())
+                    .map(|age| age > Duration::from_secs(10))
+                    .unwrap_or(false);
+                if stale {
+                    let _ = fs::remove_file(&path);
+                    continue;
+                }
+                if started.elapsed() >= Duration::from_secs(2) {
                     return Err("Memory queue is busy".to_string());
                 }
                 thread::sleep(Duration::from_millis(20));

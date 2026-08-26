@@ -477,7 +477,7 @@
     "extensions": "Extensions",
     "general": "General",
     "me": "Memory",
-    "memoryProposalsPending": "{{count}} memories to review",
+    "addedMemoriesPending": "{{count}} added memories to review",
     "notifications": "Notifications",
     "providers": "AI providers",
     "providersUpdateAvailable": "Update available",

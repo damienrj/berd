@@ -17,9 +17,9 @@ import { listTopics } from "./meTopics";
  * rules back and still didn't act on them in the same chat). So, after a
  * conversation goes idle, this runs a hidden one-shot extraction pass
  * over the user's own messages and appends candidates to the same
- * consent queue the MCP server writes. Consent is unchanged: proposals
- * surface in Settings → Memory (and the in-chat card), and nothing
- * is added automatically and shown to the user, who can delete it.
+ * same queue the MCP server writes. Berd applies candidates automatically,
+ * discloses each addition in chat and Settings → Memory, and gives the person
+ * a one-click way to remove it.
  *
  * The extractor has zero tools (it can only emit text we parse), its
  * output lands in the queue (never memory files), and the memory toggle

@@ -16,7 +16,7 @@ import {
   type SETTINGS_SECTIONS,
   type SectionId,
 } from "@/features/settings/ui/settingsSections";
-import { useMemoryProposalsPending } from "@/features/me/hooks/useMemoryProposalsPending";
+import { useAddedMemoriesPending } from "@/features/me/hooks/useAddedMemoriesPending";
 import { cn } from "@/shared/lib/cn";
 import {
   SIDEBAR_PANEL_ELEVATED_SHADOW_CLASS,
@@ -101,7 +101,7 @@ export const PrimaryNavigationSurface = forwardRef<
   ref,
 ) {
   const { t } = useTranslation(["sidebar", "settings"]);
-  const memoryProposalsPending = useMemoryProposalsPending();
+  const addedMemoriesPending = useAddedMemoriesPending();
   const mainNavItems: readonly {
     id: AppView;
     label: string;
@@ -264,7 +264,7 @@ export const PrimaryNavigationSurface = forwardRef<
                 // deliberately not the top-level Settings nav item, which
                 // would be noisy for a quiet, non-urgent queue.
                 const showProposals =
-                  item.id === "me" && memoryProposalsPending > 0;
+                  item.id === "me" && addedMemoriesPending > 0;
                 return (
                   <SidebarNavItem
                     key={item.id}
@@ -287,7 +287,7 @@ export const PrimaryNavigationSurface = forwardRef<
                           aria-hidden="true"
                           className="flex min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-medium leading-4 text-accent-foreground"
                         >
-                          {memoryProposalsPending}
+                          {addedMemoriesPending}
                         </span>
                       ) : undefined
                     }
@@ -295,8 +295,8 @@ export const PrimaryNavigationSurface = forwardRef<
                       showUpdate
                         ? t("settings:nav.providersUpdateAvailable")
                         : showProposals
-                          ? t("settings:nav.memoryProposalsPending", {
-                              count: memoryProposalsPending,
+                          ? t("settings:nav.addedMemoriesPending", {
+                              count: addedMemoriesPending,
                             })
                           : undefined
                     }

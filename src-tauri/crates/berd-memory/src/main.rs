@@ -286,7 +286,7 @@ fn recall(topic: &str) -> Result<String, String> {
         }
     }
     Err(format!(
-        "No topic named '{topic}' — matching is exact, so call list_topics to see the exact names rather than guessing. Don't create memory files yourself. If this conversation surfaced durable facts that belong in a '{topic}' topic, offer to remember them: propose_memory with that topic name creates it on approval."
+        "No topic named '{topic}' — matching is exact, so call list_topics to see the exact names rather than guessing. Don't create memory files yourself. If this conversation surfaced durable facts that belong in a '{topic}' topic, offer to remember them: propose_memory with that topic name creates it when Berd saves the entry."
     ))
 }
 
@@ -328,6 +328,18 @@ fn acquire_queue_lock(dir: &Path) -> Result<QueueLock, String> {
         {
             Ok(_) => return Ok(QueueLock(path)),
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                // A process can die while holding this create-new lock. A
+                // stale marker must not disable memory permanently.
+                let stale = fs::metadata(&path)
+                    .and_then(|metadata| metadata.modified())
+                    .ok()
+                    .and_then(|modified| modified.elapsed().ok())
+                    .map(|age| age > Duration::from_secs(10))
+                    .unwrap_or(false);
+                if stale {
+                    let _ = fs::remove_file(&path);
+                    continue;
+                }
                 if started.elapsed() >= Duration::from_secs(2) {
                     return Err("Memory queue is busy; try again shortly".to_string());
                 }
@@ -372,7 +384,7 @@ fn propose_memory(content: &str, topic: Option<&str>) -> Result<String, String> 
         "topic": topic,
         // MCP has no persona/session identity. "Agent" is honest and stable;
         // the noticer path carries its explicit actor separately.
-        "agent": "Agent",
+        "agent": "MCP agent",
         "host": "berd",
     });
     let path = dir.join("pending.jsonl");
@@ -390,7 +402,7 @@ fn propose_memory(content: &str, topic: Option<&str>) -> Result<String, String> 
 }
 
 /// Unique-enough proposal id without a uuid dependency: epoch nanos plus
-/// the pid. Approval/dismissal operate on this id, never on timestamp+text.
+/// the pid. Application/removal operate on this id, never on timestamp+text.
 fn new_proposal_id() -> String {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

@@ -155,3 +155,46 @@ mod tests {
         assert!(validate(&root, &root.join("escaped/secret.md")).is_err());
     }
 }
+
+const PROJECTION_BEGIN: &str =
+    "<!-- BEGIN Berd managed block (from ~/.me/me.md — do not edit here; edit via your me file) -->";
+const PROJECTION_END: &str = "<!-- END Berd managed block -->";
+
+fn splice_projection(existing: &str, block: Option<&str>) -> Option<String> {
+    let begin = existing.find(PROJECTION_BEGIN);
+    let end = existing.find(PROJECTION_END);
+    if let (Some(begin), Some(end)) = (begin, end) {
+        if end > begin {
+            let before = &existing[..begin];
+            let after = &existing[end + PROJECTION_END.len()..];
+            let next = match block {
+                Some(block) => format!("{before}{block}{after}"),
+                None => format!("{before}{}", after.trim_start_matches('\n')),
+            };
+            return (next != existing).then_some(next);
+        }
+    }
+    let Some(block) = block else { return None };
+    if existing.trim().is_empty() {
+        Some(format!("{block}\n"))
+    } else {
+        Some(format!("{}\n\n{block}\n", existing.trim_end()))
+    }
+}
+
+/// Publish/remove Berd's managed memory projection at the one sanctioned
+/// app-agnostic target. The renderer cannot choose another file.
+#[tauri::command]
+pub fn write_memory_agents_projection(block: Option<String>) -> Result<(), String> {
+    let home = dirs::home_dir().ok_or_else(|| "Could not determine home directory".to_string())?;
+    let path = home.join(".agents/AGENTS.md");
+    let existing = fs::read_to_string(&path).unwrap_or_default();
+    let Some(next) = splice_projection(&existing, block.as_deref()) else {
+        return Ok(());
+    };
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .map_err(|error| format!("Failed to create '{}': {error}", parent.display()))?;
+    }
+    fs::write(&path, next).map_err(|error| format!("Failed to write '{}': {error}", path.display()))
+}

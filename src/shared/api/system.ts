@@ -228,6 +228,13 @@ export async function writeTextFile(
   return invoke("write_memory_text_file", { path, contents });
 }
 
+/** Publish or remove Berd's managed block in ~/.agents/AGENTS.md. */
+export async function writeMemoryAgentsProjection(
+  block: string | null,
+): Promise<void> {
+  await invoke("write_memory_agents_projection", { block });
+}
+
 /** One recorded change in a me.md timeline. */
 export interface MeHistoryEntry {
   timestampMs: number;
@@ -264,4 +271,22 @@ export async function listMeHistory(
  */
 export async function clearMeHistory(filePath: string): Promise<void> {
   await invoke("clear_me_history", { filePath });
+}
+
+export interface ClaimedMemoryBatch {
+  batchId: string | null;
+  contents: string;
+}
+
+/** Atomically claim the one memory proposal batch owned by Tauri. */
+export async function claimMemoryProposals(): Promise<ClaimedMemoryBatch> {
+  return invoke("claim_memory_proposals");
+}
+
+/** Commit or restore the currently claimed proposal batch. */
+export async function finishMemoryProposals(
+  batchId: string,
+  applied: boolean,
+): Promise<void> {
+  await invoke("finish_memory_proposals", { batchId, applied });
 }

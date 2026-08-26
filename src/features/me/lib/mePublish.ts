@@ -1,9 +1,4 @@
-import {
-  getHomeDir,
-  pathExists,
-  readTextFile,
-  writeTextFile,
-} from "@/shared/api/system";
+import { writeMemoryAgentsProjection } from "@/shared/api/system";
 import {
   buildTopicIndexBlock,
   stripNotesToUser,
@@ -29,20 +24,6 @@ import { isMemoryEnabledByPolicy } from "./memoryPolicyFile";
 export const ME_PUBLISH_BEGIN =
   "<!-- BEGIN Berd managed block (from ~/.me/me.md — do not edit here; edit via your me file) -->";
 export const ME_PUBLISH_END = "<!-- END Berd managed block -->";
-
-/** Launch targets. Per-tool locations (~/.claude, ~/.codex) are follow-on. */
-/**
- * Files we publish the memory block into — only ever when they already
- * exist. An existing agents file is proof the user already shares
- * instructions across tools, so our block matches their mental model and
- * needs no scary disclosure. For everyone else (nearly all launch users)
- * nothing is published and memory stays scoped to ~/.me/. Berd never
- * manufactures the convention on a machine that doesn't have it.
- */
-const PUBLISH_TARGETS: string[] = [
-  ".agents/AGENTS.md",
-  ".config/goose/AGENTS.md",
-];
 
 const READER_HEADER = [
   "The user keeps a personal preferences file that Berd publishes here so",
@@ -169,39 +150,13 @@ async function listTopicIndexForPublish(): Promise<TopicIndexEntry[]> {
  * Best-effort per target; never throws.
  */
 export async function publishMeFile(contents: string): Promise<void> {
-  let block: string | null;
-  let homeDir: string;
   try {
-    // Memory off publishes a null block, which removes our managed block
-    // from every target — external tools must not keep reading a pointer
-    // to memory the user has turned off.
-    block = (await isMemoryEnabledByPolicy())
+    const block = (await isMemoryEnabledByPolicy())
       ? renderMePublishBlock(contents, await listTopicIndexForPublish())
       : null;
-    homeDir = await getHomeDir();
+    await writeMemoryAgentsProjection(block);
   } catch (error) {
-    console.warn("me.md publish skipped:", error);
-    return;
-  }
-
-  for (const target of PUBLISH_TARGETS) {
-    const path = `${homeDir}/${target}`;
-    try {
-      const exists = await pathExists(path);
-      if (!exists) {
-        // Existing files only — publication joins a convention the user
-        // already has; it never starts one.
-        continue;
-      }
-      const existing = (await readTextFile(path)).contents;
-      const next = spliceManagedBlock(existing, block);
-      if (next !== null) {
-        await writeTextFile(path, next);
-      }
-    } catch (error) {
-      // One target failing (permissions, binary file, whatever) must not
-      // block the others or the save that triggered publication.
-      console.warn(`me.md publish to ${target} failed:`, error);
-    }
+    // The source memory write is the contract; projection is best-effort.
+    console.warn("me.md publication skipped:", error);
   }
 }

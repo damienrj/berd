@@ -1,19 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  getHomeDir: vi.fn(),
-  pathExists: vi.fn(),
-  readTextFile: vi.fn(),
-  writeTextFile: vi.fn(),
+  writeMemoryAgentsProjection: vi.fn(),
   listTopics: vi.fn(),
   isMemoryEnabledByPolicy: vi.fn(),
 }));
 
 vi.mock("@/shared/api/system", () => ({
-  getHomeDir: (...args: unknown[]) => mocks.getHomeDir(...args),
-  pathExists: (...args: unknown[]) => mocks.pathExists(...args),
-  readTextFile: (...args: unknown[]) => mocks.readTextFile(...args),
-  writeTextFile: (...args: unknown[]) => mocks.writeTextFile(...args),
+  writeMemoryAgentsProjection: (...args: unknown[]) =>
+    mocks.writeMemoryAgentsProjection(...args),
 }));
 
 vi.mock("../meTopics", () => ({
@@ -161,127 +156,40 @@ describe("spliceManagedBlock", () => {
 describe("publishMeFile", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mocks.getHomeDir.mockResolvedValue("/home/u");
     mocks.listTopics.mockResolvedValue([]);
     mocks.isMemoryEnabledByPolicy.mockResolvedValue(true);
   });
 
-  it("removes the managed block from existing targets when memory is off", async () => {
+  it("publishes the managed block through the scoped backend command", async () => {
+    await publishMeFile(FILE_WITH_ENTRIES);
+    expect(mocks.writeMemoryAgentsProjection).toHaveBeenCalledTimes(1);
+    const block = mocks.writeMemoryAgentsProjection.mock.calls[0][0];
+    expect(block).toContain(ME_PUBLISH_BEGIN);
+    expect(block).toContain("- Keep answers brief.");
+  });
+
+  it("removes the projection when memory is off", async () => {
     mocks.isMemoryEnabledByPolicy.mockResolvedValue(false);
-    mocks.pathExists.mockResolvedValue(true);
-    mocks.readTextFile.mockResolvedValue({
-      contents: [
-        "# My agents file",
-        "",
-        ME_PUBLISH_BEGIN,
-        "old published content",
-        ME_PUBLISH_END,
-      ].join("\n"),
-    });
-
     await publishMeFile(FILE_WITH_ENTRIES);
-
-    // Both targets get rewritten without our block; other content survives.
-    expect(mocks.writeTextFile).toHaveBeenCalledTimes(2);
-    for (const call of mocks.writeTextFile.mock.calls) {
-      expect(call[1]).toContain("# My agents file");
-      expect(call[1]).not.toContain(ME_PUBLISH_BEGIN);
-      expect(call[1]).not.toContain("old published content");
-    }
+    expect(mocks.writeMemoryAgentsProjection).toHaveBeenCalledWith(null);
   });
 
-  it("does not create target files when memory is off", async () => {
-    mocks.isMemoryEnabledByPolicy.mockResolvedValue(false);
-    mocks.pathExists.mockResolvedValue(false);
-
+  it("publishes topic routing hints", async () => {
+    mocks.listTopics.mockResolvedValue([
+      {
+        fileName: "travel.md",
+        label: "Travel",
+        description: "Travel preferences",
+      },
+    ]);
     await publishMeFile(FILE_WITH_ENTRIES);
-
-    expect(mocks.writeTextFile).not.toHaveBeenCalled();
-  });
-
-  it("publishes nothing when no agents files exist", async () => {
-    mocks.pathExists.mockResolvedValue(false);
-
-    await publishMeFile(FILE_WITH_ENTRIES);
-
-    // Publication joins a convention the user already has; it never starts
-    // one. No agents file anywhere means memory stays scoped to ~/.me/.
-    expect(mocks.writeTextFile).not.toHaveBeenCalled();
-  });
-
-  it("publishes into an agents file the user already has", async () => {
-    mocks.pathExists.mockImplementation((path: unknown) =>
-      Promise.resolve(path === "/home/u/.agents/AGENTS.md"),
+    expect(mocks.writeMemoryAgentsProjection.mock.calls[0][0]).toContain(
+      "Travel (travel.md)",
     );
-    mocks.readTextFile.mockResolvedValue({ contents: "# My rules\n" });
-
-    await publishMeFile(FILE_WITH_ENTRIES);
-
-    expect(mocks.writeTextFile).toHaveBeenCalledTimes(1);
-    const [path, contents] = mocks.writeTextFile.mock.calls[0];
-    expect(path).toBe("/home/u/.agents/AGENTS.md");
-    expect(contents).toContain("# My rules");
-    expect(contents).toContain(ME_PUBLISH_BEGIN);
-    expect(contents).toContain("- Keep answers brief.");
   });
 
-  it("writes the goose target when it already exists", async () => {
-    // An existing goose AGENTS.md is proof of a real goose CLI user.
-    mocks.pathExists.mockResolvedValue(true);
-    mocks.readTextFile.mockResolvedValue({ contents: "" });
-
-    await publishMeFile(FILE_WITH_ENTRIES);
-
-    const paths = mocks.writeTextFile.mock.calls.map((call) => call[0]);
-    expect(paths).toContain("/home/u/.agents/AGENTS.md");
-    expect(paths).toContain("/home/u/.config/goose/AGENTS.md");
-  });
-
-  it("preserves existing target contents", async () => {
-    mocks.pathExists.mockResolvedValue(true);
-    mocks.readTextFile.mockResolvedValue({
-      contents: "existing tool config\n",
-    });
-
-    await publishMeFile(FILE_WITH_ENTRIES);
-
-    for (const call of mocks.writeTextFile.mock.calls) {
-      expect(call[1]).toContain("existing tool config");
-    }
-  });
-
-  it("skips writes when the target is already current", async () => {
-    const block = renderMePublishBlock(FILE_WITH_ENTRIES);
-    mocks.pathExists.mockResolvedValue(true);
-    mocks.readTextFile.mockResolvedValue({ contents: `${block}\n` });
-
-    await publishMeFile(FILE_WITH_ENTRIES);
-
-    expect(mocks.writeTextFile).not.toHaveBeenCalled();
-  });
-
-  it("does not create targets just to publish nothing", async () => {
-    mocks.pathExists.mockResolvedValue(false);
-
-    await publishMeFile("*nothing but notes*");
-
-    expect(mocks.writeTextFile).not.toHaveBeenCalled();
-  });
-
-  it("one failing target does not block the others", async () => {
-    mocks.pathExists.mockResolvedValue(true);
-    mocks.readTextFile
-      .mockRejectedValueOnce(new Error("binary file"))
-      .mockResolvedValueOnce({ contents: "" });
-
-    await publishMeFile(FILE_WITH_ENTRIES);
-
-    expect(mocks.writeTextFile).toHaveBeenCalledTimes(1);
-  });
-
-  it("never throws, even when everything fails", async () => {
-    mocks.getHomeDir.mockRejectedValue(new Error("no home"));
-
+  it("never throws when projection fails", async () => {
+    mocks.writeMemoryAgentsProjection.mockRejectedValue(new Error("read only"));
     await expect(publishMeFile(FILE_WITH_ENTRIES)).resolves.toBeUndefined();
   });
 });

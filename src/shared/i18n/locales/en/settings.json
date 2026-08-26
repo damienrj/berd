@@ -211,9 +211,9 @@
       "description": "Show the Builderbot tasks and automations surface.",
       "title": "Builderbot"
     },
-    "relatedPullRequests": {
-      "description": "Show the PR Inbox and the current status of pull requests linked in a chat.",
-      "title": "PR Inbox"
+    "chatOnCanvas": {
+      "description": "Expand pinned chats into live conversation cards on Home where you can read and respond.",
+      "title": "Chat on canvas"
     },
     "defaultLabel": "default",
     "description": "Opt into in-progress Berd features on this device. Experiments can change, break, or disappear.",
@@ -234,6 +234,10 @@
     "promptPins": {
       "description": "Pin saved prompts to Home that run with one click, optionally with an attached agent.",
       "title": "Prompt pins"
+    },
+    "relatedPullRequests": {
+      "description": "Show the PR Inbox and the current status of pull requests linked in a chat.",
+      "title": "PR Inbox"
     },
     "resetToAuto": "Reset to auto",
     "saveError": "Couldn't save the experiment setting. Try again.",
@@ -256,10 +260,6 @@
     "voiceConversation": {
       "description": "Try continuous two-way voice conversations in Goose chats.",
       "title": "Voice conversations"
-    },
-    "chatOnCanvas": {
-      "title": "Chat on canvas",
-      "description": "Expand pinned chats into live conversation cards on Home where you can read and respond."
     }
   },
   "extensions": {
@@ -452,6 +452,7 @@
     },
     "openTopic": "View",
     "previewTab": "Preview",
+    "projectionHint": "Berd also publishes memory to ~/.agents/AGENTS.md so other agent tools can use it.",
     "refresh": "Refresh",
     "save": "Save",
     "saveError": "Couldn't save your changes. Your edits are still here, so try again.",
@@ -932,8 +933,6 @@
     "chooseVoiceLabel": "Choose a voice: {{voice}}",
     "chooseVoiceTitle": "Choose a voice",
     "download": "Download model",
-    "downloadVoice": "Download {{voice}}",
-    "downloadingVoice": "Downloading {{voice}}",
     "downloadPhase": {
       "complete": "Installed",
       "downloading": "Downloading",
@@ -943,13 +942,9 @@
       "verifying": "Verifying model"
     },
     "downloadProgress": "{{downloaded}} of {{total}}",
+    "downloadVoice": "Download {{voice}}",
+    "downloadingVoice": "Downloading {{voice}}",
     "inputBackendDescription": "Choose how Berd transcribes your speech.",
-    "macSpeechDownloading": "Downloading dictation model… {{progress}}%",
-    "macSpeechLoading": "Checking macOS speech recognition…",
-    "macSpeechLocaleUnsupported": "Apple speech recognition does not support {{locale}}.",
-    "macSpeechModel": "On-device dictation",
-    "macSpeechNotInstalled": "Not installed for {{locale}}",
-    "macSpeechSystemLocale": "the system language",
     "interruptionDescription": "Choose what happens when you speak while Berd is talking.",
     "interruptionMode": "Interruptions",
     "interruptionModeDescriptions": {
@@ -962,10 +957,19 @@
       "automatic": "Automatic",
       "preventFeedback": "Prevent feedback"
     },
+    "macSpeechDownloading": "Downloading dictation model… {{progress}}%",
+    "macSpeechLoading": "Checking macOS speech recognition…",
+    "macSpeechLocaleUnsupported": "Apple speech recognition does not support {{locale}}.",
+    "macSpeechModel": "On-device dictation",
+    "macSpeechNotInstalled": "Not installed for {{locale}}",
+    "macSpeechSystemLocale": "the system language",
+    "microphonePermissionDenied": "Microphone access is turned off for Berd. Allow access in System Settings to use Voice Conversation.",
+    "microphonePermissionTitle": "Microphone access is required",
     "modelInstalled": "Installed",
     "modelInstalledSize": "{{size}} · Installed",
     "modelMissingSize": "Not installed · {{size}} download",
     "modelNotInstalled": "Not installed",
+    "noVoiceSelected": "No voice selected",
     "notReadyInput": "Parakeet STT is not installed. Download it below to use Voice Conversation.",
     "notReadyInputAndPocketOutput": "Parakeet STT and Pocket TTS are not installed. Download both below to use Voice Conversation.",
     "notReadyInputAndSiriOutput": "Parakeet STT is not installed, and no installed Siri voice is selected. Complete both steps below to use Voice Conversation.",
@@ -975,9 +979,6 @@
     "notReadyPocketOutput": "Pocket TTS is not installed. Download it below to use Voice Conversation.",
     "notReadySiriOutput": "No installed Siri voice is selected. Download or select one below to use Voice Conversation.",
     "notReadyTitle": "Voice Conversation isn't ready",
-    "microphonePermissionDenied": "Microphone access is turned off for Berd. Allow access in System Settings to use Voice Conversation.",
-    "microphonePermissionTitle": "Microphone access is required",
-    "noVoiceSelected": "No voice selected",
     "openMicrophoneSettings": "Open Microphone Settings",
     "openMicrophoneSettingsError": "Couldn't open Microphone Settings. Open System Settings and select Privacy & Security > Microphone.",
     "outputBackendDescription": "Choose how Berd speaks assistant responses.",
@@ -992,6 +993,7 @@
     "removeModelTitle": "Remove {{model}}?",
     "removingModel": "Removing model…",
     "retryDownload": "Retry model download",
+    "selectedVoice": "Selected voice: {{voice}}",
     "settingsDescription": "Choose how Berd speaks, install speech recognition, and preview available voices.",
     "siriLanguage": "Language",
     "siriLoading": "Loading Siri voices…",
@@ -999,7 +1001,6 @@
     "siriUnsupported": "Siri voices are available on macOS only.",
     "speechInput": "Speech input",
     "speechOutput": "Speech output",
-    "selectedVoice": "Selected voice: {{voice}}",
     "useVoice": "Use {{voice}}",
     "voice": "Voice",
     "voiceLabel": "Pocket TTS voice"

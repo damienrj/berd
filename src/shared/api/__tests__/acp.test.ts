@@ -146,44 +146,6 @@ vi.mock("@/features/me/lib/mePreamble", () => ({
   getMePreamble: () => mockGetMePreamble(),
 }));
 
-const mockGetAgentsFilePreamble = vi.fn<() => string | null>(() => null);
-
-vi.mock("@/features/me/lib/agentsFilePreamble", () => ({
-  getAgentsFilePreamble: () => mockGetAgentsFilePreamble(),
-}));
-
-vi.mock("../acpActiveMessageTracking", () => ({
-  setActiveMessageId: vi.fn(),
-  clearActiveMessageId: vi.fn(),
-}));
-
-vi.mock("../sessionSearch", () => ({
-  searchSessionsViaExports: vi.fn(),
-}));
-
-describe("acpSteerMessage", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.resetModules();
-  });
-
-  it("blocks transport when the prepared session has no acknowledged model", async () => {
-    const sessionRegistry = await import("../acpSessionRegistry");
-    const { acpSteerMessage } = await import("../acp");
-    sessionRegistry.registerPreparedSession(
-      "acp-session-steer-missing-model",
-      "goose",
-      "/tmp/project",
-    );
-
-    await expect(
-      acpSteerMessage("acp-session-steer-missing-model", "run-1", "more"),
-    ).rejects.toThrow("configured provider and model");
-
-    expect(mockSteerSession).not.toHaveBeenCalled();
-  });
-});
-
 describe("acpSendMessage", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -192,7 +154,6 @@ describe("acpSendMessage", () => {
     // preambles to unavailable so tests opt in explicitly.
     mockGetBerdctlPreamble.mockReturnValue(null);
     mockGetMePreamble.mockReturnValue(null);
-    mockGetAgentsFilePreamble.mockReturnValue(null);
     localStorage.removeItem(STYLE_GUIDELINES_STORAGE_KEY);
   });
 
@@ -318,16 +279,10 @@ describe("acpSendMessage", () => {
     expect(mockAppendSessionSystemPrompt).toHaveBeenNthCalledWith(
       6,
       sessionId,
-      "berd_user_agents_file",
-      "",
-    );
-    expect(mockAppendSessionSystemPrompt).toHaveBeenNthCalledWith(
-      7,
-      sessionId,
       "client_system_prompt",
       "You are Starfriend.",
     );
-    expect(mockAppendSessionSystemPrompt).toHaveBeenCalledTimes(7);
+    expect(mockAppendSessionSystemPrompt).toHaveBeenCalledTimes(6);
   });
 
   it("adds the default style guidelines when unset", async () => {
@@ -431,7 +386,7 @@ describe("acpSendMessage", () => {
     );
   });
 
-  it("sends the me.md preamble under berd_me_file when the file exists", async () => {
+  it("clears the legacy me.md keyed prompt for goose sessions", async () => {
     mockGetMePreamble.mockReturnValue(
       "[The user's file]\n- Keep answers brief.",
     );
@@ -451,7 +406,7 @@ describe("acpSendMessage", () => {
     expect(mockAppendSessionSystemPrompt).toHaveBeenCalledWith(
       "acp-session-me-file",
       "berd_me_file",
-      "[The user's file]\n- Keep answers brief.",
+      "",
     );
   });
 

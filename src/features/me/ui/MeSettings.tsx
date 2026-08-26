@@ -319,6 +319,7 @@ export function MeSettings() {
                     .
                   </>
                 )}
+                <span className="mt-1 block">{t("me.projectionHint")}</span>
               </>
             }
           >

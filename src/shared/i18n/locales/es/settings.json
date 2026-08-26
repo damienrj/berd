@@ -211,9 +211,9 @@
       "description": "Muestra la superficie de tareas y automatizaciones de Builderbot.",
       "title": "Builderbot"
     },
-    "relatedPullRequests": {
-      "description": "Muestra PR Inbox y el estado actual de las solicitudes de incorporación enlazadas en un chat.",
-      "title": "PR Inbox"
+    "chatOnCanvas": {
+      "description": "Expande los chats fijados en tarjetas de conversación en vivo en Inicio, donde puedes leer y responder.",
+      "title": "Chat en el lienzo"
     },
     "defaultLabel": "predeterminado",
     "description": "Activa funciones de Berd en desarrollo en este dispositivo. Los experimentos pueden cambiar, fallar o desaparecer.",
@@ -234,6 +234,10 @@
     "promptPins": {
       "description": "Fija prompts guardados en Inicio que se ejecutan con un clic, opcionalmente con un agente adjunto.",
       "title": "Pins de prompts"
+    },
+    "relatedPullRequests": {
+      "description": "Muestra PR Inbox y el estado actual de las solicitudes de incorporación enlazadas en un chat.",
+      "title": "PR Inbox"
     },
     "resetToAuto": "Restablecer a automático",
     "saveError": "No se pudo guardar el ajuste del experimento. Inténtalo de nuevo.",
@@ -256,10 +260,6 @@
     "voiceConversation": {
       "description": "Prueba conversaciones de voz bidireccionales continuas en chats de Goose.",
       "title": "Conversaciones de voz"
-    },
-    "chatOnCanvas": {
-      "title": "Chat en el lienzo",
-      "description": "Expande los chats fijados en tarjetas de conversación en vivo en Inicio, donde puedes leer y responder."
     }
   },
   "extensions": {
@@ -452,6 +452,7 @@
     },
     "openTopic": "Ver",
     "previewTab": "Vista previa",
+    "projectionHint": "Berd también publica la memoria en ~/.agents/AGENTS.md para que otras herramientas de agentes puedan usarla.",
     "refresh": "Actualizar",
     "save": "Guardar",
     "saveError": "No se pudieron guardar tus cambios. Tus ediciones siguen aquí, inténtalo de nuevo.",
@@ -935,8 +936,6 @@
     "chooseVoiceLabel": "Elige una voz: {{voice}}",
     "chooseVoiceTitle": "Elige una voz",
     "download": "Descargar modelo",
-    "downloadVoice": "Descargar {{voice}}",
-    "downloadingVoice": "Descargando {{voice}}",
     "downloadPhase": {
       "complete": "Instalado",
       "downloading": "Descargando",
@@ -946,13 +945,9 @@
       "verifying": "Verificando modelo"
     },
     "downloadProgress": "{{downloaded}} de {{total}}",
+    "downloadVoice": "Descargar {{voice}}",
+    "downloadingVoice": "Descargando {{voice}}",
     "inputBackendDescription": "Elige cómo Berd transcribe tu voz.",
-    "macSpeechDownloading": "Descargando el modelo de dictado… {{progress}} %",
-    "macSpeechLoading": "Comprobando el reconocimiento de voz de macOS…",
-    "macSpeechLocaleUnsupported": "El reconocimiento de voz de Apple no admite {{locale}}.",
-    "macSpeechModel": "Dictado en el dispositivo",
-    "macSpeechNotInstalled": "No instalado para {{locale}}",
-    "macSpeechSystemLocale": "el idioma del sistema",
     "interruptionDescription": "Elige qué ocurre cuando hablas mientras Berd habla.",
     "interruptionMode": "Interrupciones",
     "interruptionModeDescriptions": {
@@ -965,10 +960,19 @@
       "automatic": "Automático",
       "preventFeedback": "Evitar retroalimentación"
     },
+    "macSpeechDownloading": "Descargando el modelo de dictado… {{progress}} %",
+    "macSpeechLoading": "Comprobando el reconocimiento de voz de macOS…",
+    "macSpeechLocaleUnsupported": "El reconocimiento de voz de Apple no admite {{locale}}.",
+    "macSpeechModel": "Dictado en el dispositivo",
+    "macSpeechNotInstalled": "No instalado para {{locale}}",
+    "macSpeechSystemLocale": "el idioma del sistema",
+    "microphonePermissionDenied": "El acceso al micrófono está desactivado para Berd. Permite el acceso en Ajustes del Sistema para usar la conversación por voz.",
+    "microphonePermissionTitle": "Se requiere acceso al micrófono",
     "modelInstalled": "Instalado",
     "modelInstalledSize": "{{size}} · Instalado",
     "modelMissingSize": "No instalado · descarga de {{size}}",
     "modelNotInstalled": "No instalado",
+    "noVoiceSelected": "No hay ninguna voz seleccionada",
     "notReadyInput": "Parakeet STT no está instalado. Descárgalo abajo para usar la conversación por voz.",
     "notReadyInputAndPocketOutput": "Parakeet STT y Pocket TTS no están instalados. Descarga ambos abajo para usar la conversación por voz.",
     "notReadyInputAndSiriOutput": "Parakeet STT no está instalado y no hay ninguna voz de Siri instalada seleccionada. Completa ambos pasos abajo para usar la conversación por voz.",
@@ -978,9 +982,6 @@
     "notReadyPocketOutput": "Pocket TTS no está instalado. Descárgalo abajo para usar la conversación por voz.",
     "notReadySiriOutput": "No hay ninguna voz de Siri instalada seleccionada. Descarga o selecciona una abajo para usar la conversación por voz.",
     "notReadyTitle": "La conversación por voz no está lista",
-    "microphonePermissionDenied": "El acceso al micrófono está desactivado para Berd. Permite el acceso en Ajustes del Sistema para usar la conversación por voz.",
-    "microphonePermissionTitle": "Se requiere acceso al micrófono",
-    "noVoiceSelected": "No hay ninguna voz seleccionada",
     "openMicrophoneSettings": "Abrir ajustes del micrófono",
     "openMicrophoneSettingsError": "No se pudieron abrir los ajustes del micrófono. Abre Ajustes del Sistema y selecciona Privacidad y seguridad > Micrófono.",
     "outputBackendDescription": "Elige cómo Berd reproduce las respuestas del asistente.",
@@ -995,6 +996,7 @@
     "removeModelTitle": "¿Eliminar {{model}}?",
     "removingModel": "Eliminando modelo…",
     "retryDownload": "Reintentar descarga del modelo",
+    "selectedVoice": "Voz seleccionada: {{voice}}",
     "settingsDescription": "Elige cómo habla Berd, instala el reconocimiento de voz y escucha las voces disponibles.",
     "siriLanguage": "Idioma",
     "siriLoading": "Cargando voces de Siri…",
@@ -1002,7 +1004,6 @@
     "siriUnsupported": "Las voces de Siri solo están disponibles en macOS.",
     "speechInput": "Entrada de voz",
     "speechOutput": "Salida de voz",
-    "selectedVoice": "Voz seleccionada: {{voice}}",
     "useVoice": "Usar {{voice}}",
     "voice": "Voz",
     "voiceLabel": "Voz de Pocket TTS"

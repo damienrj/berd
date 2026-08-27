@@ -677,8 +677,6 @@ export function useVoiceConversationController({
     });
     if (routeMount.claimRoute) {
       activeSendRoute = { sessionId, send: onSend };
-    } else if (!routeIsValid && activeSendRoute?.sessionId === sessionId) {
-      activeSendRoute = null;
     }
     if (routeMount.drainPending) {
       const routeSessionId = activeSendRoute?.sessionId;

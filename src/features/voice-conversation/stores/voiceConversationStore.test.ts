@@ -1226,7 +1226,7 @@ describe("voice conversation store lifecycle ordering", () => {
     });
   });
 
-  it("clears active status after an unexpected terminal error", async () => {
+  it("returns to the normal state after an unexpected terminal error", async () => {
     const store = await loadStore();
     store.setState({
       status: status("running", 2, "session-1"),
@@ -1243,12 +1243,12 @@ describe("voice conversation store lifecycle ordering", () => {
 
     expect(store.getState()).toMatchObject({
       status: status("stopped", 3),
-      uiState: "error",
-      error: "Voice process crashed",
+      uiState: "off",
+      error: null,
     });
   });
 
-  it("preserves a terminal failure across same-revision clean shutdown", async () => {
+  it("keeps the normal state across same-revision clean shutdown", async () => {
     const store = await loadStore();
     store.setState({
       status: status("running", 2, "session-1"),
@@ -1266,8 +1266,8 @@ describe("voice conversation store lifecycle ordering", () => {
 
     expect(store.getState()).toMatchObject({
       status: status("stopped", 3),
-      uiState: "error",
-      error: "Voice controls could not open",
+      uiState: "off",
+      error: null,
     });
   });
 

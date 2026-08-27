@@ -487,29 +487,36 @@ export const useVoiceConversationStore = create<VoiceConversationStore>(
                 };
               }
               case "error":
+                if (event.terminal) {
+                  return {
+                    ...state,
+                    status: {
+                      ...state.status,
+                      lifecycle: "stopped",
+                      sessionId: null,
+                      ownerWindowLabel: null,
+                      microphoneMuted: false,
+                      revision: event.revision,
+                    },
+                    uiState: "off",
+                    userSpeaking: false,
+                    assistantSpeaking: false,
+                    microphoneMuted: false,
+                    latestFinalizedTranscriptKey: null,
+                    error: null,
+                  };
+                }
                 return {
                   ...state,
-                  status: event.terminal
-                    ? {
-                        ...state.status,
-                        lifecycle: "stopped",
-                        sessionId: null,
-                        ownerWindowLabel: null,
-                        microphoneMuted: false,
-                        revision: event.revision,
-                      }
-                    : {
-                        ...state.status,
-                        sessionId: event.sessionId ?? state.status.sessionId,
-                        revision: event.revision,
-                      },
+                  status: {
+                    ...state.status,
+                    sessionId: event.sessionId ?? state.status.sessionId,
+                    revision: event.revision,
+                  },
                   uiState: "error",
-                  microphoneMuted: event.terminal
-                    ? false
-                    : state.microphoneMuted,
-                  latestFinalizedTranscriptKey: event.terminal
-                    ? null
-                    : state.latestFinalizedTranscriptKey,
+                  microphoneMuted: state.microphoneMuted,
+                  latestFinalizedTranscriptKey:
+                    state.latestFinalizedTranscriptKey,
                   error: event.message,
                 };
             }
@@ -704,7 +711,11 @@ export const useVoiceConversationStore = create<VoiceConversationStore>(
                   error: null,
                 };
               }
-              return { status, uiState: "error", error: message };
+              return {
+                status,
+                uiState: status.sessionId === null ? "off" : "error",
+                error: status.sessionId === null ? null : message,
+              };
             });
             await reconcileVoiceConversationMicrophone(get().status);
           } catch {

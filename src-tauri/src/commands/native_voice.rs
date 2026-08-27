@@ -1773,22 +1773,16 @@ fn validate_voice_target_session(
     renderer_id: &str,
     renderer_epoch: u64,
     target_session_id: &str,
-    foreground_generation: Option<u64>,
+    _foreground_generation: Option<u64>,
 ) -> Result<(), String> {
+    capture.activate_renderer(webview_window.label(), renderer_id, renderer_epoch)?;
     let target_owner = window_sessions.label_for(target_session_id);
-    let owns_foreground_session = capture.foreground_session_matches_generation(
-        webview_window.label(),
-        renderer_id,
-        renderer_epoch,
-        target_session_id,
-        foreground_generation,
-    )?;
-    if !replacement_caller_matches_target(
-        webview_window.label(),
-        target_owner.as_deref(),
-        owns_foreground_session,
-    ) {
-        return Err("The target session is no longer in the foreground.".to_string());
+    let caller_owns_target = match target_owner.as_deref() {
+        Some(owner_window_label) => owner_window_label == webview_window.label(),
+        None => webview_window.label() == "main",
+    };
+    if !caller_owns_target {
+        return Err("The target session belongs to a different Berd window.".to_string());
     }
     Ok(())
 }

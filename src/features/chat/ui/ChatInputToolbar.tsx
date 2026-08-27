@@ -4,6 +4,7 @@ import {
   MicOff,
   Phone,
   PhoneOff,
+  RotateCcw,
   ArrowUp,
   File,
   FolderOpen,
@@ -563,6 +564,8 @@ export function ChatInputToolbar({
             >
               {ownsActiveVoiceConversation ? (
                 <PhoneOff aria-hidden="true" />
+              ) : voiceConversationState === "error" ? (
+                <RotateCcw aria-hidden="true" />
               ) : (
                 <Phone aria-hidden="true" />
               )}

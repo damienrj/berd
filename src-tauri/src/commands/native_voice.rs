@@ -1752,6 +1752,7 @@ pub async fn stop_native_voice_conversation_for_replacement(
     Ok(status(&app, &state).await)
 }
 
+#[cfg(test)]
 fn replacement_caller_matches_target(
     caller_window_label: &str,
     target_owner: Option<&str>,

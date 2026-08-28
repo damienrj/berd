@@ -17,7 +17,15 @@ interface SessionPageState {
   hasMoreSessions: boolean;
 }
 
-export function acpSessionToChatSession(session: AcpSessionInfo): ChatSession {
+export interface AcpSessionMappingContext {
+  /** Set when the page/info was loaded from a remote SSH backend. */
+  remoteHost?: string;
+}
+
+export function acpSessionToChatSession(
+  session: AcpSessionInfo,
+  context?: AcpSessionMappingContext,
+): ChatSession {
   const now = new Date().toISOString();
   const persistedWorkspaceMetadata = loadPersistedChatWorkspaceMetadata(
     session.sessionId,
@@ -34,6 +42,9 @@ export function acpSessionToChatSession(session: AcpSessionInfo): ChatSession {
     executionTargetSource: executionTarget ? "acp" : undefined,
     personaId: session.personaId ?? undefined,
     workingDir: session.workingDir ?? undefined,
+    // Only set the key when the session actually came from a remote backend,
+    // so spreading a locally loaded row can never wipe an existing tag.
+    ...(context?.remoteHost ? { remoteHost: context.remoteHost } : {}),
     workspaceAttachments: persistedWorkspaceMetadata?.workspaceAttachments,
     activeWorkspaceId: persistedWorkspaceMetadata?.activeWorkspaceId,
     createdAt: session.createdAt ?? session.updatedAt ?? now,
@@ -83,6 +94,9 @@ function mergeSessionMetadata(
       ? existing.executionTargetSource
       : session.executionTargetSource;
     const personaId = session.personaId ?? existing?.personaId;
+    // Additive: a refresh from the local page load must not wipe the remote
+    // tag a rehydrated/remote-loaded session already carries.
+    const remoteHost = session.remoteHost ?? existing?.remoteHost;
     byId.set(
       session.id,
       withWorkspaceBackfill({
@@ -91,6 +105,7 @@ function mergeSessionMetadata(
         executionTarget,
         executionTargetSource,
         personaId,
+        remoteHost,
         workspaceAttachments:
           existing?.workspaceAttachments ?? session.workspaceAttachments,
         activeWorkspaceId:
@@ -121,10 +136,11 @@ function mergeSessionMetadata(
 export function mergeAcpSessionInfo(
   state: Pick<SessionPageState, "sessions" | "archiveMutationBySessionId">,
   session: AcpSessionInfo,
+  context?: AcpSessionMappingContext,
 ): Pick<SessionPageState, "sessions" | "archiveMutationBySessionId"> {
   return mergeSessionMetadata(
     state.sessions,
-    [acpSessionToChatSession(session)],
+    [acpSessionToChatSession(session, context)],
     state.archiveMutationBySessionId,
   );
 }
@@ -165,6 +181,7 @@ export function mergeAcpSessionPage(
   state: Pick<SessionPageState, "sessions" | "archiveMutationBySessionId">,
   page: AcpSessionsPage,
   previousCursor: string | null,
+  context?: AcpSessionMappingContext,
 ): SessionPageState {
   const { nextCursor } = page;
   const repeatedCursor =
@@ -179,7 +196,7 @@ export function mergeAcpSessionPage(
   const hasMoreSessions = nextCursor != null && !repeatedCursor;
   const merged = mergeSessionMetadata(
     state.sessions,
-    page.sessions.map(acpSessionToChatSession),
+    page.sessions.map((session) => acpSessionToChatSession(session, context)),
     state.archiveMutationBySessionId,
   );
 
